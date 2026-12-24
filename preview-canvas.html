@@ -248,6 +248,20 @@
         }
       };
 
+      // Official ISTAF serve starting positions: Tekong in service circle, Feeder & Striker inside net-corner quarter circles (r = 0.90m)
+      const SERVE_POS = {
+        blue: {
+          tekong: { x: 0, y: 0, z: 4.25 },
+          feeder: { x: -2.69, y: 0, z: 0.42 },
+          striker: { x: 2.69, y: 0, z: 0.42 }
+        },
+        red: {
+          tekong: { x: 0, y: 0, z: -4.25 },
+          feeder: { x: 2.69, y: 0, z: -0.42 },
+          striker: { x: -2.69, y: 0, z: -0.42 }
+        }
+      };
+
       const BOT_CONFIG = {
         easy: {
           reactionDelay: 0.45,
@@ -701,8 +715,9 @@
       // =======================================================================
       function resetPositionsForServe() {
         players.forEach((p) => {
-          p.pos.x = p.homePos.x;
-          p.pos.z = p.homePos.z;
+          const sp = SERVE_POS[p.team][p.role];
+          p.pos.x = sp.x;
+          p.pos.z = sp.z;
           p.jumpY = 0;
           p.vy = 0;
           p.kickAnim = 0;
@@ -1047,6 +1062,10 @@
       // 8. BOT AI (isActiveChaser + Anti-Drop)
       // =======================================================================
       function getAdjustedHomePos(p) {
+        if (game.state === 'serve_wait' || game.state === 'serve_toss') {
+          const sp = SERVE_POS[p.team][p.role];
+          return { x: sp.x, z: sp.z };
+        }
         let x = p.homePos.x;
         let z = p.homePos.z;
         if (p.team === 'red' && game.redAntiDropActive) {
@@ -1303,10 +1322,10 @@
           const snap = Math.sin(phase * Math.PI);
 
           if (p.actionType === 'roll_spike') {
-            // LIPAT GULUNG: full 360° backflip + twist + snapping leg whip!
-            pitch = -phase * Math.PI * 2;
-            yaw = snap * 0.35;
-            roll = snap * 0.22;
+            // LIPAT GULUNG: full 360° flip reversed + twist + snapping leg whip!
+            pitch = phase * Math.PI * 2;
+            yaw = -snap * 0.35;
+            roll = -snap * 0.22;
             rHip = 1.25 + snap * 0.60;
             rKnee = phase < 0.30
               ? lerp(0.25, 1.15, phase / 0.30)
@@ -1507,7 +1526,7 @@
           game.stateTimer -= dt;
           if (game.stateTimer <= 0) {
             const tekong = getPlayer(game.servingTeam, 'tekong');
-            computeArcVelocity(ball.pos, { x: tekong.pos.x, y: 1.38, z: tekong.pos.z }, 0.72, ball.vel);
+            computeArcVelocity(ball.pos, { x: tekong.pos.x, y: 1.38, z: tekong.pos.z }, 0.82, ball.vel);
             game.state = 'serve_toss';
             updateHUD();
           }

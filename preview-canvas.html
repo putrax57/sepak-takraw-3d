@@ -715,7 +715,7 @@
       // =======================================================================
       function resetPositionsForServe() {
         players.forEach((p) => {
-          const sp = SERVE_POS[p.team][p.role];
+          const sp = (p.team === game.servingTeam) ? SERVE_POS[p.team][p.role] : p.homePos;
           p.pos.x = sp.x;
           p.pos.z = sp.z;
           p.jumpY = 0;
@@ -1062,7 +1062,7 @@
       // 8. BOT AI (isActiveChaser + Anti-Drop)
       // =======================================================================
       function getAdjustedHomePos(p) {
-        if (game.state === 'serve_wait' || game.state === 'serve_toss') {
+        if ((game.state === 'serve_wait' || game.state === 'serve_toss') && p.team === game.servingTeam) {
           const sp = SERVE_POS[p.team][p.role];
           return { x: sp.x, z: sp.z };
         }
@@ -1498,6 +1498,73 @@
         ctx.stroke();
       }
 
+      // Dashed predicted ball trajectory arc (ONLY on Blue player's side: z >= 0)
+      function renderPlayerTrajectoryArc() {
+        const showTraj = (game.state === 'rally' || game.state === 'serve_toss');
+        if (!showTraj) return;
+        const speedSq = ball.vel.x * ball.vel.x + ball.vel.y * ball.vel.y + ball.vel.z * ball.vel.z;
+        if (speedSq < 0.04) return;
+
+        const dtStep = 0.045;
+        let px = ball.pos.x, py = ball.pos.y, pz = ball.pos.z;
+        let vx = ball.vel.x, vy = ball.vel.y, vz = ball.vel.z;
+        let drawToggle = 0;
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.88)';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+
+        for (let step = 0; step < 60; step++) {
+          const nx = px + vx * dtStep;
+          const nvy = vy + CONFIG.GRAVITY * dtStep;
+          const ny = py + vy * dtStep + 0.5 * CONFIG.GRAVITY * dtStep * dtStep;
+          const nz = pz + vz * dtStep;
+
+          let x0 = px, y0 = py, z0 = pz;
+          let x1 = nx, y1 = ny, z1 = nz;
+          let stopAtFloor = false;
+
+          if (ny <= CONFIG.BALL_RADIUS && py > CONFIG.BALL_RADIUS) {
+            const frac = clamp((py - CONFIG.BALL_RADIUS) / (py - ny), 0, 1);
+            x1 = px + (nx - px) * frac;
+            y1 = CONFIG.BALL_RADIUS;
+            z1 = pz + (nz - pz) * frac;
+            stopAtFloor = true;
+          }
+
+          if (z0 >= 0 || z1 >= 0) {
+            if (z0 < 0 && z1 >= 0) {
+              const frac = -z0 / (z1 - z0 || 1e-6);
+              x0 = x0 + (x1 - x0) * frac;
+              y0 = y0 + (y1 - y0) * frac;
+              z0 = 0;
+            } else if (z0 >= 0 && z1 < 0) {
+              const frac = -z0 / (z1 - z0 || 1e-6);
+              x1 = x0 + (x1 - x0) * frac;
+              y1 = y0 + (y1 - y0) * frac;
+              z1 = 0;
+            }
+            if (drawToggle % 2 === 0) {
+              const p0 = project(x0, Math.max(CONFIG.BALL_RADIUS, y0), z0);
+              const p1 = project(x1, Math.max(CONFIG.BALL_RADIUS, y1), z1);
+              if (p0 && p1) {
+                ctx.beginPath();
+                ctx.moveTo(p0.x, p0.y);
+                ctx.lineTo(p1.x, p1.y);
+                ctx.stroke();
+              }
+            }
+            drawToggle++;
+          }
+
+          if (stopAtFloor || ny <= CONFIG.BALL_RADIUS) break;
+          px = nx; py = ny; pz = nz;
+          vy = nvy;
+        }
+        ctx.restore();
+      }
+
       function renderScene() {
         renderCourt();
 
@@ -1516,6 +1583,9 @@
 
         drawList.sort((a, b) => b.z - a.z);
         for (let i = 0; i < drawList.length; i++) drawList[i].draw();
+
+        // Overlay trajectory arc on player's side so depth/landing is crystal clear
+        renderPlayerTrajectoryArc();
       }
 
       // =======================================================================

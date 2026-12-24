@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>3D Sepak Takraw — Arcade 3v3</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23fbbf24' stroke='%2392400e' stroke-width='3'/></svg>" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background: #0f172a;
+    }
+    #canvas-container {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.76);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    @keyframes popFade {
+      0% { transform: translate(-50%, -40%) scale(0.85); opacity: 0; }
+      15% { transform: translate(-50%, -50%) scale(1.06); opacity: 1; }
+      80% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+      100% { transform: translate(-50%, -60%) scale(0.95); opacity: 0; }
+    }
+    .banner-anim {
+      animation: popFade 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body class="text-white">
+
+  <!-- 3D Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Top HUD: Score, Difficulty, Active Role, Camera Toggle -->
+  <div class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+    <!-- Scoreboard -->
+    <div class="glass-panel rounded-2xl px-4 py-2 flex items-center gap-3 sm:gap-4 shadow-xl pointer-events-auto">
+      <div class="flex items-center gap-2">
+        <span class="w-3 h-3 rounded-full bg-sky-400 inline-block"></span>
+        <span class="text-xs font-bold tracking-wider text-sky-200 uppercase">You</span>
+        <span id="score-blue" class="text-2xl font-extrabold tabular-nums">0</span>
+      </div>
+      <div class="text-slate-400 font-bold text-sm">-</div>
+      <div class="flex items-center gap-2">
+        <span id="score-red" class="text-2xl font-extrabold tabular-nums">0</span>
+        <span class="text-xs font-bold tracking-wider text-rose-300 uppercase">Bot</span>
+        <span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span>
+      </div>
+      <div class="h-6 w-px bg-white/15"></div>
+      <div class="flex flex-col leading-tight">
+        <span class="text-[10px] uppercase tracking-wider text-slate-300">Touch</span>
+        <span id="touch-counter" class="text-sm font-bold text-amber-300 tabular-nums">0 / 3</span>
+      </div>
+      <div class="h-6 w-px bg-white/15"></div>
+      <div class="flex flex-col leading-tight">
+        <span class="text-[10px] uppercase tracking-wider text-slate-300">Serve</span>
+        <span id="serve-indicator" class="text-xs font-bold text-sky-300">BLUE</span>
+      </div>
+    </div>
+
+    <!-- Right HUD Controls -->
+    <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+      <!-- Active Role Badge -->
+      <div class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2 shadow-lg">
+        <span class="text-[10px] uppercase tracking-wider text-slate-300">Active Role</span>
+        <span id="active-role-badge" class="text-xs font-extrabold text-amber-300 uppercase">Striker</span>
+      </div>
+
+      <!-- Difficulty Selector: Easy / Medium / Hard -->
+      <div class="glass-panel rounded-xl p-1 flex items-center gap-1 shadow-lg" role="group" aria-label="Bot Difficulty">
+        <button data-diff="easy" class="diff-btn px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-slate-300 hover:bg-white/10">
+          Easy
+        </button>
+        <button data-diff="medium" class="diff-btn px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer bg-amber-400 text-slate-950 shadow">
+          Medium
+        </button>
+        <button data-diff="hard" class="diff-btn px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-slate-300 hover:bg-white/10">
+          Hard
+        </button>
+      </div>
+
+      <button id="btn-switch-role" class="glass-panel hover:bg-white/15 active:scale-95 transition rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer">
+        Role (Tab/C)
+      </button>
+      <button id="btn-camera" class="glass-panel hover:bg-white/15 active:scale-95 transition rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer">
+        Cam: Broadcast (V)
+      </button>
+      <button id="btn-reset" class="glass-panel hover:bg-rose-500/30 active:scale-95 transition rounded-xl px-3 py-1.5 text-xs font-semibold text-rose-200 cursor-pointer">
+        Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- Center Status Banner -->
+  <div id="status-banner" class="hidden fixed top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none text-center">
+    <div id="status-banner-text" class="px-6 py-2.5 rounded-2xl bg-slate-900/85 border border-white/20 text-2xl sm:text-3xl font-extrabold tracking-wide text-amber-300 shadow-2xl">
+      POINT!
+    </div>
+  </div>
+
+  <!-- Bottom Control Legend & Mobile Action -->
+  <div class="fixed bottom-3 left-3 right-3 z-20 flex items-end justify-between gap-2 pointer-events-none">
+    <div class="glass-panel rounded-xl px-3 py-2 text-[11px] sm:text-xs text-slate-200 hidden sm:flex items-center gap-3">
+      <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-bold">W/↑</kbd> Jaring (-Z)</span>
+      <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-bold">S/↓</kbd> Belakang (+Z)</span>
+      <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-bold">A/D</kbd> Kiri/Kanan</span>
+      <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-bold">SPACE</kbd> Servis / Sepak / Spike / Block</span>
+      <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-bold">TAB/C</kbd> Tukar Posisi</span>
+      <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-bold">V</kbd> Kamera</span>
+    </div>
+
+    <div class="flex items-center gap-2 ml-auto pointer-events-auto">
+      <div id="anti-drop-badge" class="hidden glass-panel rounded-xl px-3 py-2 text-xs font-bold text-rose-300 border-rose-400/40">
+        Bot: Guard Net (Anti-Drop)
+      </div>
+      <div id="serve-hint" class="glass-panel rounded-xl px-3 py-2 text-xs font-semibold text-amber-300 hidden">
+        Tekan SPACE untuk Servis!
+      </div>
+      <button id="btn-kick-mobile" class="sm:hidden bg-amber-400 active:bg-amber-500 text-slate-950 font-extrabold px-5 py-3 rounded-2xl shadow-xl text-sm">
+        KICK / SPIKE
+      </button>
+    </div>
+  </div>
+
+  <!-- Start / Match Over Overlay -->
+  <div id="overlay-screen" class="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
+    <div class="glass-panel rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-bold uppercase tracking-wider mb-3">
+        Arcade 3v3 • Matchstick Prototype
+      </div>
+      <h1 id="overlay-title" class="text-3xl sm:text-4xl font-extrabold tracking-tight mb-2">
+        Sepak Takraw 3D
+      </h1>
+      <p id="overlay-subtitle" class="text-sm text-slate-300 mb-6 leading-relaxed">
+        Kawal pasukan Biru (<span class="text-amber-300 font-semibold">Striker</span>, <span class="text-amber-300 font-semibold">Feeder</span>, atau <span class="text-amber-300 font-semibold">Tekong</span>). Kawalan <span class="text-sky-300 font-semibold">WASD / Arrow</span> sentiasa selari dengan gelanggang. Tahan arah semasa <span class="text-amber-300 font-semibold">SPACE</span> untuk sasarkan spike atau drop shot!
+      </p>
+      <button id="btn-play" class="bg-sky-500 hover:bg-sky-400 active:scale-95 transition text-white font-bold px-8 py-3 rounded-2xl shadow-lg cursor-pointer">
+        Mula Main
+      </button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // =========================================================================
+    // 1. CONFIGURATION & DETERMINISTIC ARCADE BOT TABLE
+    // =========================================================================
+    const CONFIG = {
+      COURT_WIDTH: 6.1,        // X: -3.05 to +3.05
+      COURT_LENGTH: 13.4,      // Z: -6.70 to +6.70
+      HALF_W: 3.05,
+      HALF_L: 6.7,
+      NET_HEIGHT: 1.52,
+      NET_MESH_HEIGHT: 0.70,
+      BALL_RADIUS: 0.08,
+      GRAVITY: -11.5,
+      WIN_SCORE: 11,
+      USER_SPEED: 5.2,
+      TEAMMATE_BOT_SPEED: 4.4,
+      ROLES: ['striker', 'feeder', 'tekong'],
+      ROLE_LABELS: { striker: 'Striker', feeder: 'Feeder', tekong: 'Tekong' },
+      DROP_SHOT_Z_THRESHOLD: -2.45, // Red's front court zone
+      DROP_CHEESE_STREAK: 2,        // Consecutive drops to trigger net-guard
+      // Tightened collision hitboxes matched to matchstick body & leg reach
+      HITBOX: {
+        USER_KICK_RADIUS_XZ: 0.62,   // before: 1.65
+        BOT_KICK_RADIUS_XZ: 0.54,    // before: 1.05
+        KICK_MIN_Y_OFFSET: 0.08,     // foot level
+        USER_KICK_MAX_Y_OFFSET: 1.68,// head / high-kick reach (before: 3.1 fixed)
+        BOT_KICK_MAX_Y_OFFSET: 1.58, // (before: 2.55 fixed)
+        USER_SERVE_RADIUS: 0.68,     // before: 2.0
+        BOT_SERVE_RADIUS: 0.55,      // before: 1.4
+        BLOCK_HALF_X: 0.28,          // before: 0.55
+        BLOCK_HALF_Y: 0.48,          // before: 0.75
+        BLOCK_HALF_Z: 0.26           // before: 0.55
+      }
+    };
+
+    const HOME_POS = {
+      blue: {
+        tekong: new THREE.Vector3(0, 0, 4.25),
+        feeder: new THREE.Vector3(-1.55, 0, 2.35),
+        striker: new THREE.Vector3(1.45, 0, 1.85),
+      },
+      red: {
+        tekong: new THREE.Vector3(0, 0, -4.25),
+        feeder: new THREE.Vector3(1.55, 0, -2.35),
+        striker: new THREE.Vector3(-1.45, 0, -1.85),
+      }
+    };
+
+    // Deterministic Pattern Table (Arcade CPU style, zero heavy AI)
+    const BOT_CONFIG = {
+      easy: {
+        reactionDelay: 0.45,
+        speed: 3.35,
+        aimError: 1.05,
+        spikeChance: 0.22,
+        blockChance: 0.12,
+        smartTarget: false,
+        antiDropEnabled: false
+      },
+      medium: {
+        reactionDelay: 0.21,
+        speed: 4.35,
+        aimError: 0.45,
+        spikeChance: 0.58,
+        blockChance: 0.42,
+        smartTarget: false,
+        antiDropEnabled: true
+      },
+      hard: {
+        reactionDelay: 0.07,
+        speed: 5.45,
+        aimError: 0.12,
+        spikeChance: 0.88,
+        blockChance: 0.78,
+        smartTarget: true,
+        antiDropEnabled: true
+      }
+    };
+
+    // Reusable scratch vectors (keeps per-frame allocations near zero for 60 FPS)
+    const _v1 = new THREE.Vector3();
+    const _v2 = new THREE.Vector3();
+    const _camTargetPos = new THREE.Vector3();
+    const _camLookAt = new THREE.Vector3();
+
+    // =========================================================================
+    // 2. DOM REFERENCES
+    // =========================================================================
+    const ui = {
+      container: document.getElementById('canvas-container'),
+      scoreBlue: document.getElementById('score-blue'),
+      scoreRed: document.getElementById('score-red'),
+      touchCounter: document.getElementById('touch-counter'),
+      serveIndicator: document.getElementById('serve-indicator'),
+      activeRoleBadge: document.getElementById('active-role-badge'),
+      diffButtons: document.querySelectorAll('.diff-btn'),
+      btnSwitchRole: document.getElementById('btn-switch-role'),
+      btnCamera: document.getElementById('btn-camera'),
+      btnReset: document.getElementById('btn-reset'),
+      btnPlay: document.getElementById('btn-play'),
+      btnKickMobile: document.getElementById('btn-kick-mobile'),
+      overlayScreen: document.getElementById('overlay-screen'),
+      overlayTitle: document.getElementById('overlay-title'),
+      overlaySubtitle: document.getElementById('overlay-subtitle'),
+      statusBanner: document.getElementById('status-banner'),
+      statusBannerText: document.getElementById('status-banner-text'),
+      serveHint: document.getElementById('serve-hint'),
+      antiDropBadge: document.getElementById('anti-drop-badge')
+    };
+
+    // =========================================================================
+    // 3. THREE.JS SCENE, COURT & LIGHTWEIGHT VISUALS
+    // =========================================================================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xdbeafe);
+    scene.fog = new THREE.Fog(0xdbeafe, 24, 56);
+
+    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 100);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    ui.container.appendChild(renderer.domElement);
+
+    // Clean, lightweight lighting
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 0.92));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+    dirLight.position.set(8, 16, 10);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    const shadowBound = 10;
+    dirLight.shadow.camera.left = -shadowBound;
+    dirLight.shadow.camera.right = shadowBound;
+    dirLight.shadow.camera.top = shadowBound;
+    dirLight.shadow.camera.bottom = -shadowBound;
+    scene.add(dirLight);
+
+    function buildCourt() {
+      const courtGroup = new THREE.Group();
+
+      // Outer floor (green)
+      const outer = new THREE.Mesh(
+        new THREE.PlaneGeometry(34, 42),
+        new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.9 })
+      );
+      outer.rotation.x = -Math.PI / 2;
+      outer.position.y = -0.01;
+      outer.receiveShadow = true;
+      courtGroup.add(outer);
+
+      // Inner court (blue)
+      const inner = new THREE.Mesh(
+        new THREE.PlaneGeometry(CONFIG.COURT_WIDTH, CONFIG.COURT_LENGTH),
+        new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.75 })
+      );
+      inner.rotation.x = -Math.PI / 2;
+      inner.receiveShadow = true;
+      courtGroup.add(inner);
+
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const addRectLine = (w, h, x, z) => {
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lineMat);
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.set(x, 0.005, z);
+        courtGroup.add(mesh);
+      };
+
+      const lw = 0.05;
+      addRectLine(CONFIG.COURT_WIDTH + lw, lw, 0, -CONFIG.HALF_L);
+      addRectLine(CONFIG.COURT_WIDTH + lw, lw, 0, CONFIG.HALF_L);
+      addRectLine(lw, CONFIG.COURT_LENGTH + lw, -CONFIG.HALF_W, 0);
+      addRectLine(lw, CONFIG.COURT_LENGTH + lw, CONFIG.HALF_W, 0);
+      addRectLine(CONFIG.COURT_WIDTH, lw, 0, 0);
+
+      // Quarter circles at net corners
+      const addCornerArc = (x, z, startAngle) => {
+        const mesh = new THREE.Mesh(
+          new THREE.RingGeometry(0.87, 0.92, 24, 1, startAngle, Math.PI / 2),
+          lineMat
+        );
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.set(x, 0.005, z);
+        courtGroup.add(mesh);
+      };
+      addCornerArc(-CONFIG.HALF_W, 0, 0);
+      addCornerArc(CONFIG.HALF_W, 0, Math.PI / 2);
+      addCornerArc(CONFIG.HALF_W, 0, Math.PI);
+      addCornerArc(-CONFIG.HALF_W, 0, Math.PI * 1.5);
+
+      // Tekong service circles
+      const addCircle = (x, z, r) => {
+        const mesh = new THREE.Mesh(new THREE.RingGeometry(r - 0.025, r + 0.025, 32), lineMat);
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.set(x, 0.006, z);
+        courtGroup.add(mesh);
+      };
+      addCircle(0, 4.25, 0.32);
+      addCircle(0, -4.25, 0.32);
+
+      // Net posts
+      const postGeo = new THREE.CylinderGeometry(0.035, 0.035, CONFIG.NET_HEIGHT + 0.12, 12);
+      const postMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.4, roughness: 0.4 });
+      [-CONFIG.HALF_W - 0.25, CONFIG.HALF_W + 0.25].forEach((x) => {
+        const post = new THREE.Mesh(postGeo, postMat);
+        post.position.set(x, (CONFIG.NET_HEIGHT + 0.12) / 2, 0);
+        post.castShadow = true;
+        courtGroup.add(post);
+      });
+
+      // Net top tape
+      const topTape = new THREE.Mesh(
+        new THREE.BoxGeometry(CONFIG.COURT_WIDTH + 0.5, 0.05, 0.03),
+        new THREE.MeshStandardMaterial({ color: 0xffffff })
+      );
+      topTape.position.set(0, CONFIG.NET_HEIGHT, 0);
+      courtGroup.add(topTape);
+
+      // Net mesh grid texture
+      const netCanvas = document.createElement('canvas');
+      netCanvas.width = 128;
+      netCanvas.height = 32;
+      const ctx = netCanvas.getContext('2d');
+      ctx.strokeStyle = 'rgba(255,255,255,0.82)';
+      ctx.lineWidth = 2;
+      for (let x = 0; x <= 128; x += 8) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 32); ctx.stroke();
+      }
+      for (let y = 0; y <= 32; y += 8) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(128, y); ctx.stroke();
+      }
+      const netTex = new THREE.CanvasTexture(netCanvas);
+      netTex.wrapS = THREE.RepeatWrapping;
+      netTex.wrapT = THREE.RepeatWrapping;
+      netTex.repeat.set(6, 1);
+
+      const netMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(CONFIG.COURT_WIDTH + 0.48, CONFIG.NET_MESH_HEIGHT),
+        new THREE.MeshBasicMaterial({ map: netTex, transparent: true, side: THREE.DoubleSide, depthWrite: false })
+      );
+      netMesh.position.set(0, CONFIG.NET_HEIGHT - CONFIG.NET_MESH_HEIGHT / 2, 0);
+      courtGroup.add(netMesh);
+
+      scene.add(courtGroup);
+    }
+    buildCourt();
+
+    // =========================================================================
+    // 4. MATCHSTICK PLAYER FACTORY & BALL / LANDING RING
+    // =========================================================================
+    function createMatchstickPlayer(team, role) {
+      const root = new THREE.Group();
+      const bodyColor = team === 'blue' ? 0x38bdf8 : 0xf43f5e;
+      const accentColor = team === 'blue' ? 0x1e3a8a : 0x9a3412;
+
+      const matBody = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.4 });
+      const matAccent = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.5 });
+      const matHead = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.5 });
+
+      const activeRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.32, 0.42, 32),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
+      );
+      activeRing.rotation.x = -Math.PI / 2;
+      activeRing.position.y = 0.02;
+      activeRing.visible = false;
+      root.add(activeRing);
+
+      const rig = new THREE.Group();
+      root.add(rig);
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.58, 10), matBody);
+      torso.position.y = 0.98;
+      torso.castShadow = true;
+      rig.add(torso);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 14), matHead);
+      head.position.y = 1.44;
+      head.castShadow = true;
+      rig.add(head);
+
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.022, 8, 18), matAccent);
+      band.rotation.x = Math.PI / 2;
+      band.position.y = 1.49;
+      rig.add(band);
+
+      const roleDotColor = role === 'striker' ? 0xfacc15 : (role === 'feeder' ? 0x4ade80 : 0xffffff);
+      const roleDot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.045, 8, 8),
+        new THREE.MeshBasicMaterial({ color: roleDotColor })
+      );
+      roleDot.position.set(0, 1.66, 0);
+      rig.add(roleDot);
+
+      const createLimb = (len, rad, mat, x, y) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(x, y, 0);
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 0.85, len, 8), mat);
+        mesh.position.y = -len / 2;
+        mesh.castShadow = true;
+        pivot.add(mesh);
+        rig.add(pivot);
+        return pivot;
+      };
+
+      const leftArm = createLimb(0.46, 0.042, matBody, -0.14, 1.24);
+      const rightArm = createLimb(0.46, 0.042, matBody, 0.14, 1.24);
+      const leftLeg = createLimb(0.68, 0.052, matAccent, -0.09, 0.70);
+      const rightLeg = createLimb(0.68, 0.052, matAccent, 0.09, 0.70);
+
+      root.rotation.y = team === 'blue' ? Math.PI : 0;
+      scene.add(root);
+
+      const homePos = HOME_POS[team][role].clone();
+      root.position.copy(homePos);
+
+      return {
+        team,
+        role,
+        root,
+        rig,
+        activeRing,
+        leftArm,
+        rightArm,
+        leftLeg,
+        rightLeg,
+        pos: root.position,
+        homePos,
+        vy: 0,
+        kickAnim: 0,
+        walkPhase: 0,
+        reactionTimer: 0,
+        lastShotId: -1,
+        cooldown: 0,
+        blockCooldown: 0,
+        isActiveChaser: false
+      };
+    }
+
+    const players = [
+      createMatchstickPlayer('blue', 'tekong'),
+      createMatchstickPlayer('blue', 'feeder'),
+      createMatchstickPlayer('blue', 'striker'),
+      createMatchstickPlayer('red', 'tekong'),
+      createMatchstickPlayer('red', 'feeder'),
+      createMatchstickPlayer('red', 'striker')
+    ];
+    const getPlayer = (team, role) => players.find(p => p.team === team && p.role === role);
+
+    // Rattan ball
+    const ballGroup = new THREE.Group();
+    const ballMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(CONFIG.BALL_RADIUS, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.45 })
+    );
+    ballMesh.castShadow = true;
+    ballGroup.add(ballMesh);
+
+    const seamMat = new THREE.MeshBasicMaterial({ color: 0x92400e });
+    const seam1 = new THREE.Mesh(new THREE.TorusGeometry(CONFIG.BALL_RADIUS * 1.01, 0.008, 6, 20), seamMat);
+    const seam2 = new THREE.Mesh(new THREE.TorusGeometry(CONFIG.BALL_RADIUS * 1.01, 0.008, 6, 20), seamMat);
+    seam2.rotation.y = Math.PI / 2;
+    ballGroup.add(seam1, seam2);
+    scene.add(ballGroup);
+
+    // Ground landing ring (directly reflects ball landing / depth cue)
+    const landingRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.16, 0.25, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
+    );
+    landingRing.rotation.x = -Math.PI / 2;
+    landingRing.position.y = 0.016;
+    scene.add(landingRing);
+
+    // Subtle ground shadow directly underneath ball X/Z for instant vertical height cues
+    const ballShadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.12, 16),
+      new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.35 })
+    );
+    ballShadow.rotation.x = -Math.PI / 2;
+    ballShadow.position.y = 0.012;
+    scene.add(ballShadow);
+
+    // =========================================================================
+    // 5. GAME STATE & ANTI-CHEESE TRACKING
+    // =========================================================================
+    const ball = {
+      pos: ballGroup.position,
+      vel: new THREE.Vector3(),
+      lastTouchTeam: 'blue',
+      touches: 0,
+      lastTouchPlayer: null
+    };
+
+    const game = {
+      state: 'menu', // 'menu' | 'serve_wait' | 'serve_toss' | 'rally' | 'point_pause' | 'match_over'
+      score: { blue: 0, red: 0 },
+      servingTeam: 'blue',
+      controlledRole: 'striker',
+      cameraMode: 'broadcast', // 'broadcast' | 'behind'
+      difficulty: 'medium',
+      stateTimer: 0,
+      shotId: 0,
+      // Anti-cheese: detect repeated drop shots into Red's front court
+      blueDropStreak: 0,
+      redAntiDropActive: false,
+      predictedKick: { x: 0, z: 0, timeToLand: 0 },
+      predictedFloor: { x: 0, z: 0, timeToLand: 0 }
+    };
+
+    // =========================================================================
+    // 6. PHYSICS & TRAJECTORY HELPERS
+    // =========================================================================
+    function predictBallLanding(ballPos, ballVel, gravity = CONFIG.GRAVITY, targetY = 0.65) {
+      const a = 0.5 * gravity;
+      const b = ballVel.y;
+      const c = ballPos.y - targetY;
+      const disc = b * b - 4 * a * c;
+      if (disc <= 0 || ballVel.lengthSq() < 0.01) {
+        return { x: ballPos.x, z: ballPos.z, timeToLand: 0 };
+      }
+      // Since a < 0, (-b - sqrt(disc)) / (2a) is the larger (descending) root
+      const t = (-b - Math.sqrt(disc)) / (2 * a);
+      const clampedT = Math.max(0, t);
+      return {
+        x: ballPos.x + ballVel.x * clampedT,
+        z: ballPos.z + ballVel.z * clampedT,
+        timeToLand: clampedT
+      };
+    }
+
+    function computeArcVelocity(from, target, flightTime, outVel = new THREE.Vector3()) {
+      const vx = (target.x - from.x) / flightTime;
+      const vz = (target.z - from.z) / flightTime;
+      const vy = (target.y - from.y - 0.5 * CONFIG.GRAVITY * flightTime * flightTime) / flightTime;
+      return outVel.set(vx, vy, vz);
+    }
+
+    // Ensures cross-net attacks/serves clear the net cleanly unless netError pulls it low
+    function computeCrossNetVelocity(from, target, preferredFlightTime, clearance = 0.22, outVel = new THREE.Vector3()) {
+      let flightTime = preferredFlightTime;
+      computeArcVelocity(from, target, flightTime, outVel);
+
+      // Check ball height when crossing z = 0
+      const crossesNet = (from.z > 0 && target.z < 0) || (from.z < 0 && target.z > 0);
+      if (crossesNet && Math.abs(outVel.z) > 0.01) {
+        const tNet = -from.z / outVel.z;
+        if (tNet > 0 && tNet < flightTime) {
+          const yAtNet = from.y + outVel.y * tNet + 0.5 * CONFIG.GRAVITY * tNet * tNet;
+          const minY = CONFIG.NET_HEIGHT + clearance;
+          if (yAtNet < minY) {
+            // Increase flight time slightly to lift the arc over the net
+            for (let i = 0; i < 6; i++) {
+              flightTime += 0.1;
+              computeArcVelocity(from, target, flightTime, outVel);
+              const tN = -from.z / outVel.z;
+              const yN = from.y + outVel.y * tN + 0.5 * CONFIG.GRAVITY * tN * tN;
+              if (yN >= minY) break;
+            }
+          }
+        }
+      }
+      return outVel;
+    }
+
+    // =========================================================================
+    // 7. INPUT (COURT-ALIGNED) & HUD CONTROLS
+    // =========================================================================
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) {
+        e.preventDefault();
+      }
+      keys[e.code] = true;
+      if (e.code === 'Space' && !e.repeat) triggerUserAction();
+      if ((e.code === 'Tab' || e.code === 'KeyC') && !e.repeat) cycleControlledRole();
+      if (e.code === 'KeyV' && !e.repeat) toggleCamera();
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    ui.btnPlay.addEventListener('click', (e) => { e.currentTarget.blur(); startGame(); });
+    ui.btnReset.addEventListener('click', (e) => { e.currentTarget.blur(); resetMatch(); });
+    ui.btnSwitchRole.addEventListener('click', (e) => { e.currentTarget.blur(); cycleControlledRole(); });
+    ui.btnCamera.addEventListener('click', (e) => { e.currentTarget.blur(); toggleCamera(); });
+    ui.btnKickMobile.addEventListener('click', (e) => { e.currentTarget.blur(); triggerUserAction(); });
+
+    ui.diffButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        btn.blur();
+        game.difficulty = btn.dataset.diff;
+        if (!BOT_CONFIG[game.difficulty].antiDropEnabled) {
+          game.redAntiDropActive = false;
+          game.blueDropStreak = 0;
+        }
+        ui.diffButtons.forEach((b) => {
+          const active = b.dataset.diff === game.difficulty;
+          b.className = active
+            ? 'diff-btn px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer bg-amber-400 text-slate-950 shadow'
+            : 'diff-btn px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-slate-300 hover:bg-white/10';
+        });
+        updateHUD();
+        showBanner(`BOT: ${game.difficulty.toUpperCase()}`, 0.9);
+      });
+    });
+
+    function showBanner(text, duration = 1.3) {
+      ui.statusBannerText.textContent = text;
+      ui.statusBanner.classList.remove('hidden');
+      ui.statusBannerText.classList.remove('banner-anim');
+      void ui.statusBannerText.offsetWidth;
+      ui.statusBannerText.classList.add('banner-anim');
+      clearTimeout(showBanner._t);
+      showBanner._t = setTimeout(() => ui.statusBanner.classList.add('hidden'), duration * 1000);
+    }
+
+    function updateHUD() {
+      ui.scoreBlue.textContent = game.score.blue;
+      ui.scoreRed.textContent = game.score.red;
+      ui.touchCounter.textContent = `${ball.touches} / 3`;
+      ui.serveIndicator.textContent = game.servingTeam.toUpperCase();
+      ui.serveIndicator.className = game.servingTeam === 'blue'
+        ? 'text-xs font-bold text-sky-300'
+        : 'text-xs font-bold text-rose-300';
+      ui.activeRoleBadge.textContent = CONFIG.ROLE_LABELS[game.controlledRole];
+      ui.btnCamera.textContent = game.cameraMode === 'broadcast' ? 'Cam: Broadcast (V)' : 'Cam: Behind (V)';
+
+      players.forEach((p) => {
+        p.activeRing.visible = (p.team === 'blue' && p.role === game.controlledRole);
+      });
+
+      const showServeHint =
+        (game.state === 'serve_wait' || game.state === 'serve_toss') &&
+        game.servingTeam === 'blue' &&
+        game.controlledRole === 'tekong';
+      ui.serveHint.classList.toggle('hidden', !showServeHint);
+      ui.antiDropBadge.classList.toggle('hidden', !game.redAntiDropActive);
+    }
+
+    function cycleControlledRole() {
+      const idx = CONFIG.ROLES.indexOf(game.controlledRole);
+      game.controlledRole = CONFIG.ROLES[(idx + 1) % CONFIG.ROLES.length];
+      updateHUD();
+    }
+
+    function toggleCamera() {
+      game.cameraMode = game.cameraMode === 'broadcast' ? 'behind' : 'broadcast';
+      updateHUD();
+      updateCamera(1);
+    }
+
+    function updateCamera(lerpFactor = 0.08) {
+      if (game.cameraMode === 'broadcast') {
+        _camTargetPos.set(10.5, 6.2, 6.8);
+        _camLookAt.set(0, 1.0, 0);
+      } else {
+        _camTargetPos.set(0, 5.4, 11.2);
+        _camLookAt.set(0, 1.0, -0.8);
+      }
+      camera.position.lerp(_camTargetPos, lerpFactor);
+      camera.lookAt(_camLookAt);
+    }
+
+    // =========================================================================
+    // 8. MATCH FLOW & RESET
+    // =========================================================================
+    function resetPositionsForServe() {
+      players.forEach((p) => {
+        p.pos.copy(p.homePos);
+        p.rig.position.y = 0;
+        p.vy = 0;
+        p.kickAnim = 0;
+        p.reactionTimer = 0;
+        p.lastShotId = -1;
+        p.cooldown = 0;
+        p.blockCooldown = 0;
+        p.isActiveChaser = false;
+      });
+      ball.touches = 0;
+      ball.lastTouchTeam = game.servingTeam;
+      ball.lastTouchPlayer = null;
+      const feeder = getPlayer(game.servingTeam, 'feeder');
+      ball.pos.set(feeder.pos.x, 1.15, feeder.pos.z);
+      ball.vel.set(0, 0, 0);
+    }
+
+    function prepareServe() {
+      game.state = 'serve_wait';
+      game.stateTimer = 0.7;
+      resetPositionsForServe();
+      updateHUD();
+    }
+
+    function startGame() {
+      ui.overlayScreen.classList.add('hidden');
+      game.score = { blue: 0, red: 0 };
+      game.servingTeam = 'blue';
+      game.blueDropStreak = 0;
+      game.redAntiDropActive = false;
+      prepareServe();
+    }
+
+    function resetMatch() {
+      game.score = { blue: 0, red: 0 };
+      game.servingTeam = 'blue';
+      game.blueDropStreak = 0;
+      game.redAntiDropActive = false;
+      ui.overlayScreen.classList.add('hidden');
+      prepareServe();
+    }
+
+    function awardPoint(winner, reason) {
+      if (game.state === 'point_pause' || game.state === 'match_over') return;
+      game.score[winner]++;
+      game.servingTeam = winner;
+      showBanner(`${winner === 'blue' ? 'YOU' : 'BOT'} POINT! ${reason}`, 1.4);
+      updateHUD();
+
+      if (game.score[winner] >= CONFIG.WIN_SCORE && Math.abs(game.score.blue - game.score.red) >= 2) {
+        game.state = 'match_over';
+        ui.overlayTitle.textContent = winner === 'blue' ? 'Tahniah! Anda Menang' : 'Pasukan Bot Menang';
+        ui.overlaySubtitle.textContent = `Keputusan Akhir: You ${game.score.blue} - ${game.score.red} Bot`;
+        ui.btnPlay.textContent = 'Main Semula';
+        setTimeout(() => ui.overlayScreen.classList.remove('hidden'), 1200);
+        return;
+      }
+
+      game.state = 'point_pause';
+      game.stateTimer = 1.4;
+    }
+
+    // =========================================================================
+    // 9. KICK, 3-TOUCH RALLY, BLOCK & ANTI-CHEESE LOGIC
+    // =========================================================================
+    function getUserAimVector() {
+      let ax = 0;
+      let az = 0;
+      if (keys['KeyA'] || keys['ArrowLeft']) ax -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) ax += 1;
+      if (keys['KeyW'] || keys['ArrowUp']) az -= 1;   // Short drop shot near net
+      if (keys['KeyS'] || keys['ArrowDown']) az += 1; // Deep shot toward baseline
+      return { ax, az };
+    }
+
+    function recordBlueAttackForAntiCheese(targetZ) {
+      const cfg = BOT_CONFIG[game.difficulty];
+      if (!cfg.antiDropEnabled) return;
+
+      if (targetZ > CONFIG.DROP_SHOT_Z_THRESHOLD && targetZ < 0) {
+        game.blueDropStreak++;
+        if (game.blueDropStreak >= CONFIG.DROP_CHEESE_STREAK && !game.redAntiDropActive) {
+          game.redAntiDropActive = true;
+          updateHUD();
+        }
+      } else {
+        game.blueDropStreak = 0;
+        if (game.redAntiDropActive) {
+          game.redAntiDropActive = false;
+          updateHUD();
+        }
+      }
+    }
+
+    function performKick(player, forceAction = null) {
+      player.kickAnim = 0.30;
+      player.cooldown = 0.36;
+      game.shotId++;
+
+      const team = player.team;
+      const oppTeam = team === 'blue' ? 'red' : 'blue';
+      const oppDir = team === 'blue' ? -1 : 1; // Blue attacks -> -Z, Red attacks -> +Z
+      const cfg = BOT_CONFIG[game.difficulty];
+      const isUser = (team === 'blue' && player.role === game.controlledRole);
+
+      // 1) Serve kick
+      if (forceAction === 'serve_kick') {
+        const aimSpread = team === 'blue' ? 0.30 : cfg.aimError * 1.3;
+        let tx = (Math.random() - 0.5) * (CONFIG.COURT_WIDTH - 1.6);
+        let tz = oppDir * (2.8 + Math.random() * 2.5);
+
+        if (isUser) {
+          const { ax, az } = getUserAimVector();
+          if (ax !== 0) tx = ax * 2.1;
+          if (az !== 0) tz = az < 0 ? -2.3 : -5.4;
+        } else if (team === 'red' && cfg.smartTarget) {
+          const userP = getPlayer('blue', game.controlledRole);
+          tx = userP.pos.x > 0 ? -2.1 : 2.1;
+          tz = userP.pos.z > 3.5 ? 2.2 : 5.1;
+        }
+
+        tx += (Math.random() - 0.5) * aimSpread;
+        tx = THREE.MathUtils.clamp(tx, -CONFIG.HALF_W + 0.4, CONFIG.HALF_W - 0.4);
+        tz = team === 'blue'
+          ? THREE.MathUtils.clamp(tz, -CONFIG.HALF_L + 0.45, -1.2)
+          : THREE.MathUtils.clamp(tz, 1.2, CONFIG.HALF_L - 0.45);
+
+        _v1.set(tx, 0.3, tz);
+        computeCrossNetVelocity(ball.pos, _v1, 0.92, 0.25, ball.vel);
+        ball.lastTouchTeam = team;
+        ball.lastTouchPlayer = player;
+        ball.touches = 0; // Serve crosses net as opening shot
+        game.state = 'rally';
+        showBanner('SERVE!', 0.7);
+        updateHUD();
+        return;
+      }
+
+      // 2) Rally touch count
+      if (ball.lastTouchTeam !== team) {
+        ball.touches = 1;
+        ball.lastTouchTeam = team;
+      } else {
+        ball.touches++;
+      }
+      ball.lastTouchPlayer = player;
+
+      if (ball.touches > 3) {
+        awardPoint(oppTeam, '(>3 TOUCHES)');
+        return;
+      }
+
+      const feeder = getPlayer(team, 'feeder');
+      const striker = getPlayer(team, 'striker');
+
+      // Allow user Striker near net on Touch 2 with high ball to do an early attack if holding W or SPACE
+      const earlyUserSpike = isUser && player.role === 'striker' && ball.touches === 2 && player.pos.z < 1.65 && ball.pos.y > 1.35;
+
+      // Touch 1: Receive -> high controlled pass to Feeder
+      if (ball.touches === 1) {
+        _v1.set(
+          feeder.homePos.x * 0.72,
+          2.05,
+          team === 'blue' ? 2.15 : -2.15
+        );
+        computeArcVelocity(ball.pos, _v1, 0.86, ball.vel);
+      }
+      // Touch 2: Set high to Striker near net (unless earlyUserSpike)
+      else if (ball.touches === 2 && !earlyUserSpike) {
+        _v1.set(
+          striker.homePos.x * 0.55,
+          2.55,
+          team === 'blue' ? 1.0 : -1.0
+        );
+        computeArcVelocity(ball.pos, _v1, 0.84, ball.vel);
+      }
+      // Touch 3 (or early net spike): Attack over net
+      else {
+        let isSpike = true;
+        let isDrop = false;
+        let tx = (Math.random() - 0.5) * (CONFIG.COURT_WIDTH - 1.3);
+        let tz = oppDir * (2.0 + Math.random() * 3.5);
+
+        if (team === 'blue') {
+          if (isUser) {
+            const { ax, az } = getUserAimVector();
+            if (ax !== 0) tx = ax * 2.25 + (Math.random() - 0.5) * 0.3;
+            if (az < 0) {
+              // Intentional drop shot near Red's net
+              tz = -(1.25 + Math.random() * 0.8);
+              isDrop = true;
+              isSpike = false;
+            } else if (az > 0) {
+              // Deep baseline spike
+              tz = -(4.8 + Math.random() * 1.2);
+            }
+          }
+          tx = THREE.MathUtils.clamp(tx, -CONFIG.HALF_W + 0.35, CONFIG.HALF_W - 0.35);
+          tz = THREE.MathUtils.clamp(tz, -CONFIG.HALF_L + 0.45, -1.0);
+          recordBlueAttackForAntiCheese(tz);
+        } else {
+          // Red Bot attack logic using BOT_CONFIG
+          isSpike = Math.random() < cfg.spikeChance;
+          if (cfg.smartTarget) {
+            const userP = getPlayer('blue', game.controlledRole);
+            tx = userP.pos.x > 0 ? -2.25 : 2.25;
+            tz = userP.pos.z > 3.4 ? 1.65 : 5.25;
+          }
+          tx += (Math.random() - 0.5) * cfg.aimError * 2.0;
+          tz += (Math.random() - 0.5) * cfg.aimError * 1.5;
+          tx = THREE.MathUtils.clamp(tx, -CONFIG.HALF_W + 0.35, CONFIG.HALF_W - 0.35);
+          tz = THREE.MathUtils.clamp(tz, 1.0, CONFIG.HALF_L - 0.45);
+        }
+
+        if (isSpike) player.vy = 4.6;
+        const flightTime = isSpike ? 0.62 : (isDrop ? 0.78 : 1.05);
+        _v1.set(tx, 0.15, tz);
+        // NOTE: Do NOT reset ball.touches to 0 here — touches only reset once the ball cleanly crosses the net!
+        computeCrossNetVelocity(ball.pos, _v1, flightTime, isSpike ? 0.18 : 0.35, ball.vel);
+
+        const label = isDrop
+          ? 'DROP SHOT!'
+          : (isSpike ? (team === 'blue' ? 'SPIKE!' : 'BOT SPIKE!') : 'LOB!');
+        showBanner(label, 0.7);
+      }
+
+      updateHUD();
+    }
+
+    // Centralized body/foot collision check relative to player's feet (rig.position.y)
+    function isBallTouchingBody(p, radiusXZ, minYOff, maxYOff) {
+      const distXZ = Math.hypot(ball.pos.x - p.pos.x, ball.pos.z - p.pos.z);
+      const minY = p.rig.position.y + minYOff;
+      const maxY = p.rig.position.y + maxYOff;
+      return distXZ <= radiusXZ && ball.pos.y >= minY && ball.pos.y <= maxY;
+    }
+
+    function triggerUserAction() {
+      if (game.state === 'menu' || game.state === 'match_over') return;
+      const user = getPlayer('blue', game.controlledRole);
+      const hb = CONFIG.HITBOX;
+
+      if (game.state === 'serve_toss' && game.servingTeam === 'blue' && game.controlledRole === 'tekong') {
+        _v1.set(user.pos.x, user.rig.position.y + 1.0, user.pos.z);
+        if (ball.pos.distanceTo(_v1) <= hb.USER_SERVE_RADIUS) {
+          performKick(user, 'serve_kick');
+          return;
+        }
+      }
+
+      if (game.state === 'rally') {
+        // Kick / Spike only when ball actually touches body/foot reach
+        if (
+          ball.pos.z >= -0.25 &&
+          user.cooldown <= 0 &&
+          isBallTouchingBody(user, hb.USER_KICK_RADIUS_XZ, hb.KICK_MIN_Y_OFFSET, hb.USER_KICK_MAX_Y_OFFSET)
+        ) {
+          performKick(user);
+          return;
+        }
+        // Otherwise jump to block/spike if near net or ball is high, and swing leg
+        user.kickAnim = 0.28;
+        if (user.rig.position.y === 0 && (user.pos.z < 1.6 || ball.pos.y > 1.45)) {
+          user.vy = 4.4;
+        }
+      }
+    }
+
+    // Check real 3D block collisions at the net for any jumping player
+    function checkNetBlockCollisions() {
+      const hb = CONFIG.HITBOX;
+      for (let i = 0; i < players.length; i++) {
+        const p = players[i];
+        if (p.blockCooldown > 0) continue;
+        // Player must be jumping near the net, blocking an opponent's incoming ball
+        if (p.rig.position.y < 0.22) continue;
+        if (Math.abs(p.pos.z) > 1.45) continue;
+        if (ball.lastTouchTeam === p.team) continue;
+
+        const ballHeadingToMe = p.team === 'blue' ? ball.vel.z > 0.5 : ball.vel.z < -0.5;
+        if (!ballHeadingToMe) continue;
+
+        const blockCenterY = p.rig.position.y + 1.05;
+        const dx = ball.pos.x - p.pos.x;
+        const dy = ball.pos.y - blockCenterY;
+        const dz = ball.pos.z - p.pos.z;
+
+        if (
+          Math.abs(dx) <= hb.BLOCK_HALF_X &&
+          Math.abs(dy) <= hb.BLOCK_HALF_Y &&
+          Math.abs(dz) <= hb.BLOCK_HALF_Z
+        ) {
+          // Successful block deflection back into opponent's court!
+          p.blockCooldown = 0.55;
+          p.cooldown = 0.45;
+          game.shotId++;
+
+          const oppDir = p.team === 'blue' ? -1 : 1;
+          _v1.set(
+            THREE.MathUtils.clamp(ball.pos.x + (Math.random() - 0.5) * 1.4, -CONFIG.HALF_W + 0.5, CONFIG.HALF_W - 0.5),
+            0.2,
+            oppDir * (1.4 + Math.random() * 1.6)
+          );
+          computeCrossNetVelocity(ball.pos, _v1, 0.72, 0.22, ball.vel);
+          ball.lastTouchTeam = p.team;
+          ball.lastTouchPlayer = p;
+          ball.touches = 0; // Clean block sends ball back over
+          showBanner(p.team === 'blue' ? 'BLOCK!' : 'BOT BLOCK!', 0.85);
+          updateHUD();
+          return;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 10. ARCADE BOT CONTROLLER (isActiveChaser + Anti-Drop Formation)
+    // =========================================================================
+    function getAdjustedHomePos(p, outVec) {
+      outVec.copy(p.homePos);
+      // Anti-cheese: when Blue spams drop shots, Red shifts forward to guard the net
+      if (p.team === 'red' && game.redAntiDropActive) {
+        if (p.role === 'feeder') outVec.z = -1.45;
+        else if (p.role === 'tekong') outVec.z = -3.15;
+        else if (p.role === 'striker') outVec.z = -1.05;
+      }
+      return outVec;
+    }
+
+    function updateActiveChasers() {
+      ['blue', 'red'].forEach((team) => {
+        const teamPlayers = players.filter(p => p.team === team);
+        for (let i = 0; i < teamPlayers.length; i++) teamPlayers[i].isActiveChaser = false;
+
+        if (game.state !== 'rally') return;
+        const ballOnMySide = team === 'blue'
+          ? game.predictedKick.z >= -0.05
+          : game.predictedKick.z <= 0.05;
+        if (!ballOnMySide) return;
+
+        // If user-controlled Blue player is closest or right under the ball, don't let Blue bots steal it
+        if (team === 'blue') {
+          const userP = getPlayer('blue', game.controlledRole);
+          const userDist = Math.hypot(game.predictedKick.x - userP.pos.x, game.predictedKick.z - userP.pos.z);
+          if (userDist < 1.55) return;
+        }
+
+        let closest = null;
+        let minDist = Infinity;
+        for (let i = 0; i < teamPlayers.length; i++) {
+          const p = teamPlayers[i];
+          if (team === 'blue' && p.role === game.controlledRole) continue;
+          if (ball.lastTouchTeam === team && ball.lastTouchPlayer === p && ball.touches > 0) continue;
+
+          const dist = Math.hypot(game.predictedKick.x - p.pos.x, game.predictedKick.z - p.pos.z);
+          if (dist < minDist) {
+            minDist = dist;
+            closest = p;
+          }
+        }
+        if (closest) closest.isActiveChaser = true;
+      });
+    }
+
+    function updatePlayer(p, dt) {
+      if (p.cooldown > 0) p.cooldown -= dt;
+      if (p.blockCooldown > 0) p.blockCooldown -= dt;
+
+      const isUser = (p.team === 'blue' && p.role === game.controlledRole);
+      const cfg = BOT_CONFIG[game.difficulty];
+      const maxSpeed = isUser
+        ? CONFIG.USER_SPEED
+        : (p.team === 'red' ? cfg.speed : CONFIG.TEAMMATE_BOT_SPEED);
+
+      let moveX = 0;
+      let moveZ = 0;
+
+      if (isUser) {
+        // Strictly court-aligned movement (independent of camera angle)
+        if (keys['KeyW'] || keys['ArrowUp']) moveZ -= 1;    // Forward toward net (-Z)
+        if (keys['KeyS'] || keys['ArrowDown']) moveZ += 1;  // Backward toward baseline (+Z)
+        if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;  // Left across court (-X)
+        if (keys['KeyD'] || keys['ArrowRight']) moveX += 1; // Right across court (+X)
+      } else {
+        // Deterministic Arcade Bot movement
+        getAdjustedHomePos(p, _v2);
+        let targetX = _v2.x;
+        let targetZ = _v2.z;
+
+        if (game.state === 'rally' && p.isActiveChaser) {
+          if (p.lastShotId !== game.shotId) {
+            p.lastShotId = game.shotId;
+            p.reactionTimer = 0;
+          }
+          p.reactionTimer += dt;
+          const delay = p.team === 'red' ? cfg.reactionDelay : 0.14;
+          if (p.reactionTimer >= delay) {
+            targetX = game.predictedKick.x;
+            targetZ = game.predictedKick.z;
+          }
+        } else {
+          p.reactionTimer = 0;
+          // Red Striker approaches net to block Blue's 2nd/3rd touch
+          if (
+            game.state === 'rally' &&
+            p.role === 'striker' &&
+            p.team === 'red' &&
+            ball.lastTouchTeam === 'blue' &&
+            ball.touches >= 2
+          ) {
+            targetX = THREE.MathUtils.clamp(ball.pos.x * 0.72, -CONFIG.HALF_W + 0.5, CONFIG.HALF_W - 0.5);
+            targetZ = -0.68;
+            if (
+              ball.pos.z > 0 &&
+              ball.pos.z < 1.35 &&
+              ball.pos.y > 1.35 &&
+              p.rig.position.y === 0 &&
+              Math.random() < cfg.blockChance * dt * 6
+            ) {
+              p.vy = 4.35;
+            }
+          }
+        }
+
+        const dx = targetX - p.pos.x;
+        const dz = targetZ - p.pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.12) {
+          moveX = dx / dist;
+          moveZ = dz / dist;
+        }
+
+        // Bot kick trigger
+        if (game.state === 'rally' && p.cooldown <= 0 && p.isActiveChaser) {
+          const hb = CONFIG.HITBOX;
+          if (isBallTouchingBody(p, hb.BOT_KICK_RADIUS_XZ, hb.KICK_MIN_Y_OFFSET, hb.BOT_KICK_MAX_Y_OFFSET)) {
+            performKick(p);
+          }
+        }
+      }
+
+      // Mid-swing contact check for user (connects the instant ball touches foot/body during jump kick)
+      if (isUser && game.state === 'rally' && p.kickAnim > 0 && p.cooldown <= 0 && ball.pos.z >= -0.25) {
+        const hb = CONFIG.HITBOX;
+        if (isBallTouchingBody(p, hb.USER_KICK_RADIUS_XZ, hb.KICK_MIN_Y_OFFSET, hb.USER_KICK_MAX_Y_OFFSET)) {
+          performKick(p);
+        }
+      }
+
+      // Apply horizontal movement
+      const len = Math.hypot(moveX, moveZ);
+      if (len > 0.01) {
+        moveX /= len;
+        moveZ /= len;
+        p.pos.x += moveX * maxSpeed * dt;
+        p.pos.z += moveZ * maxSpeed * dt;
+        p.walkPhase += dt * 11;
+      } else {
+        p.walkPhase = 0;
+      }
+
+      // Clamp player to own court half
+      p.pos.x = THREE.MathUtils.clamp(p.pos.x, -CONFIG.HALF_W - 0.6, CONFIG.HALF_W + 0.6);
+      if (p.team === 'blue') {
+        p.pos.z = THREE.MathUtils.clamp(p.pos.z, 0.36, CONFIG.HALF_L + 0.7);
+      } else {
+        p.pos.z = THREE.MathUtils.clamp(p.pos.z, -CONFIG.HALF_L - 0.7, -0.36);
+      }
+
+      // Vertical jump physics
+      if (p.rig.position.y > 0 || p.vy > 0) {
+        p.vy += CONFIG.GRAVITY * dt;
+        p.rig.position.y += p.vy * dt;
+        if (p.rig.position.y <= 0) {
+          p.rig.position.y = 0;
+          p.vy = 0;
+        }
+      }
+
+      // Lightweight procedural matchstick animation
+      if (p.kickAnim > 0) {
+        p.kickAnim -= dt;
+        p.rightLeg.rotation.x = -1.45;
+        p.leftLeg.rotation.x = 0.35;
+        p.leftArm.rotation.x = -0.6;
+        p.rightArm.rotation.x = 0.6;
+      } else if (len > 0.01) {
+        const swing = Math.sin(p.walkPhase) * 0.55;
+        p.leftLeg.rotation.x = swing;
+        p.rightLeg.rotation.x = -swing;
+        p.leftArm.rotation.x = -swing * 0.8;
+        p.rightArm.rotation.x = swing * 0.8;
+      } else {
+        p.leftLeg.rotation.x *= 0.85;
+        p.rightLeg.rotation.x *= 0.85;
+        p.leftArm.rotation.x *= 0.85;
+        p.rightArm.rotation.x *= 0.85;
+      }
+    }
+
+    // =========================================================================
+    // 11. MAIN SIMULATION & RENDER LOOP (60 FPS)
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function stepBallAndRules(dt) {
+      if (game.state === 'serve_wait') {
+        game.stateTimer -= dt;
+        if (game.stateTimer <= 0) {
+          const tekong = getPlayer(game.servingTeam, 'tekong');
+          _v1.set(tekong.pos.x, 1.38, tekong.pos.z);
+          computeArcVelocity(ball.pos, _v1, 0.72, ball.vel);
+          game.state = 'serve_toss';
+          updateHUD();
+        }
+      } else if (game.state === 'serve_toss') {
+        ball.vel.y += CONFIG.GRAVITY * dt;
+        ball.pos.addScaledVector(ball.vel, dt);
+        ballGroup.rotation.x += dt * 4;
+
+        const tekong = getPlayer(game.servingTeam, 'tekong');
+        if (game.servingTeam === 'red' || game.controlledRole !== 'tekong') {
+          _v1.set(tekong.pos.x, tekong.rig.position.y + 1.1, tekong.pos.z);
+          if (ball.vel.y < 0 && ball.pos.y <= 1.48 && ball.pos.distanceTo(_v1) <= CONFIG.HITBOX.BOT_SERVE_RADIUS) {
+            performKick(tekong, 'serve_kick');
+          }
+        }
+        if (ball.pos.y <= CONFIG.BALL_RADIUS) {
+          prepareServe();
+        }
+      } else if (game.state === 'rally') {
+        ball.vel.y += CONFIG.GRAVITY * dt;
+        const prevZ = ball.pos.z;
+        ball.pos.addScaledVector(ball.vel, dt);
+        ballGroup.rotation.x += ball.vel.z * dt * 2.2;
+        ballGroup.rotation.z -= ball.vel.x * dt * 2.2;
+
+        // 1) Net plane collision / clean crossing
+        if ((prevZ > 0 && ball.pos.z <= 0) || (prevZ < 0 && ball.pos.z >= 0)) {
+          const hitNetWidth = Math.abs(ball.pos.x) < CONFIG.HALF_W + 0.25;
+          if (hitNetWidth && ball.pos.y < CONFIG.NET_HEIGHT + CONFIG.BALL_RADIUS * 0.5) {
+            // Rebound off net onto same side (touches do NOT reset!)
+            ball.pos.z = prevZ > 0 ? 0.08 : -0.08;
+            ball.vel.z *= -0.38;
+            ball.vel.y = Math.min(ball.vel.y * 0.5, 1.2);
+            game.shotId++;
+          } else {
+            // Cleanly crossed over the net: reset touch count for receiving team
+            ball.touches = 0;
+            updateHUD();
+          }
+        }
+
+        // 2) Jumping net block collisions
+        checkNetBlockCollisions();
+
+        // 3) Floor hit & bounds check
+        if (ball.pos.y <= CONFIG.BALL_RADIUS) {
+          ball.pos.y = CONFIG.BALL_RADIUS;
+          const inBounds =
+            Math.abs(ball.pos.x) <= CONFIG.HALF_W + CONFIG.BALL_RADIUS &&
+            Math.abs(ball.pos.z) <= CONFIG.HALF_L + CONFIG.BALL_RADIUS;
+          if (!inBounds) {
+            awardPoint(ball.lastTouchTeam === 'blue' ? 'red' : 'blue', '(OUT)');
+          } else {
+            awardPoint(ball.pos.z > 0 ? 'red' : 'blue', '(FLOOR)');
+          }
+        }
+      } else if (game.state === 'point_pause') {
+        game.stateTimer -= dt;
+        if (game.stateTimer <= 0) prepareServe();
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      updateCamera(0.08);
+      stepBallAndRules(dt);
+
+      // Update ball trajectory predictions (kick height for bots, floor height for landing ring)
+      game.predictedKick = predictBallLanding(ball.pos, ball.vel, CONFIG.GRAVITY, 0.62);
+      game.predictedFloor = predictBallLanding(ball.pos, ball.vel, CONFIG.GRAVITY, CONFIG.BALL_RADIUS);
+
+      // Update landing ring & direct shadow
+      const showRing = game.state === 'rally' || game.state === 'serve_toss';
+      landingRing.visible = showRing;
+      if (showRing) {
+        landingRing.position.set(game.predictedFloor.x, 0.016, game.predictedFloor.z);
+        const scale = Math.max(0.65, Math.min(1.4, 0.72 + ball.pos.y * 0.18));
+        landingRing.scale.set(scale, scale, 1);
+      }
+      ballShadow.position.set(ball.pos.x, 0.012, ball.pos.z);
+      const shadowScale = Math.max(0.45, 1.0 - ball.pos.y * 0.12);
+      ballShadow.scale.set(shadowScale, shadowScale, 1);
+
+      updateActiveChasers();
+      for (let i = 0; i < players.length; i++) {
+        updatePlayer(players[i], dt);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Expose lightweight debug hooks for automated verification
+    window.__TAKRAW_DEBUG__ = {
+      getState: () => ({
+        state: game.state,
+        score: { ...game.score },
+        difficulty: game.difficulty,
+        cameraMode: game.cameraMode,
+        controlledRole: game.controlledRole,
+        touches: ball.touches,
+        antiDropActive: game.redAntiDropActive,
+        blueDropStreak: game.blueDropStreak,
+        ballPos: { x: ball.pos.x, y: ball.pos.y, z: ball.pos.z },
+        activeChasers: players.filter(p => p.isActiveChaser).map(p => `${p.team}:${p.role}`)
+      })
+    };
+
+    updateCamera(1);
+    updateHUD();
+    animate();
+  </script>
+</body>
+</html>

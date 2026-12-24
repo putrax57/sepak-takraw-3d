@@ -36,6 +36,13 @@
     .banner-anim {
       animation: popFade 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
+    @keyframes lipatPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.55); transform: scale(1); }
+      50% { box-shadow: 0 0 18px 4px rgba(250, 204, 21, 0.78); transform: scale(1.04); }
+    }
+    .lipat-ready {
+      animation: lipatPulse 1.1s ease-in-out infinite;
+    }
   </style>
 </head>
 <body class="text-white">
@@ -67,6 +74,24 @@
       <div class="flex flex-col leading-tight">
         <span class="text-[10px] uppercase tracking-wider text-slate-300">Serve</span>
         <span id="serve-indicator" class="text-xs font-bold text-sky-300">BLUE</span>
+      </div>
+      <div class="h-6 w-px bg-white/15"></div>
+      <!-- Arcade Special Power Meters -->
+      <div class="flex flex-col gap-1 min-w-[84px] sm:min-w-[104px]">
+        <div class="flex items-center gap-1">
+          <span class="text-[9px] font-bold uppercase text-sky-300 w-6">PWR</span>
+          <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden border border-white/10">
+            <div id="power-bar-blue" class="h-full w-0 bg-gradient-to-r from-sky-400 to-amber-300 transition-all duration-150"></div>
+          </div>
+          <span id="power-text-blue" class="text-[9px] font-bold tabular-nums text-amber-300 w-7 text-right">0%</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <span class="text-[9px] font-bold uppercase text-rose-300 w-6">BOT</span>
+          <div class="flex-1 h-1.5 bg-slate-800 rounded-full overflow-hidden border border-white/10">
+            <div id="power-bar-red" class="h-full w-0 bg-gradient-to-r from-rose-500 to-orange-400 transition-all duration-150"></div>
+          </div>
+          <span id="power-text-red" class="text-[9px] font-bold tabular-nums text-rose-300 w-7 text-right">0%</span>
+        </div>
       </div>
     </div>
 
@@ -113,10 +138,9 @@
   <div class="fixed bottom-3 left-3 right-3 z-20 flex items-end justify-between gap-2 pointer-events-none">
     <!-- Desktop Legend -->
     <div class="glass-panel rounded-xl px-3 py-2 text-xs text-slate-200 hidden sm:flex items-center gap-3">
-      <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-bold">W/↑</kbd> Jaring (-Z)</span>
-      <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-bold">S/↓</kbd> Belakang (+Z)</span>
-      <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-bold">A/D</kbd> Kiri/Kanan</span>
-      <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-bold">SPACE</kbd> Servis / Sepak / Spike / Block</span>
+      <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-bold">WASD</kbd> Gerak</span>
+      <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-bold">SPACE</kbd> Auto (Sepak / Head / Block)</span>
+      <span><kbd class="px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-300 font-bold">E / SHIFT</kbd> LIPAT! (100%)</span>
       <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-bold">TAB/C</kbd> Posisi</span>
       <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-bold">V</kbd> Kamera</span>
     </div>
@@ -131,7 +155,7 @@
       <button data-key="KeyD" class="dpad-btn glass-panel w-11 h-11 rounded-xl flex items-center justify-center font-bold text-sm active:bg-sky-500/50">▶</button>
     </div>
 
-    <!-- Right status hints + Mobile Kick -->
+    <!-- Right status hints + Special / Mobile Kick -->
     <div class="flex flex-col sm:flex-row items-end sm:items-center gap-2 ml-auto pointer-events-auto">
       <div id="anti-drop-badge" class="hidden glass-panel rounded-xl px-3 py-1.5 text-xs font-bold text-rose-300 border-rose-400/40">
         Bot: Guard Net (Anti-Drop)
@@ -139,8 +163,11 @@
       <div id="serve-hint" class="glass-panel rounded-xl px-3 py-1.5 text-xs font-semibold text-amber-300 hidden">
         Tekan SPACE untuk Servis!
       </div>
-      <button id="btn-kick-mobile" class="sm:hidden bg-amber-400 active:bg-amber-500 text-slate-950 font-extrabold px-5 py-3.5 rounded-2xl shadow-xl text-sm">
-        SEPAK / SPIKE
+      <button id="btn-special" class="bg-slate-700/80 text-slate-300 font-bold px-4 py-2.5 sm:py-2 rounded-2xl shadow-xl text-xs sm:text-sm cursor-pointer transition border border-white/15">
+        LIPAT! (0%)
+      </button>
+      <button id="btn-kick-mobile" class="sm:hidden bg-sky-500 active:bg-sky-400 text-white font-extrabold px-5 py-3 rounded-2xl shadow-xl text-sm">
+        AKSI
       </button>
     </div>
   </div>
@@ -196,6 +223,15 @@
           BLOCK_HALF_X: 0.28,          // before: 0.55
           BLOCK_HALF_Y: 0.48,          // before: 0.75
           BLOCK_HALF_Z: 0.26           // before: 0.55
+        },
+        // Arcade Special Power Meter (0-100) for Lipat Gulung (Roll Spike)
+        POWER: {
+          MAX: 100,
+          RECEIVE_GAIN: 20,
+          SET_GAIN: 25,
+          ATTACK_GAIN: 15,
+          BLOCK_GAIN: 35,
+          HITSTOP_DURATION: 0.06
         }
       };
 
@@ -219,6 +255,7 @@
           aimError: 1.05,
           spikeChance: 0.22,
           blockChance: 0.12,
+          lipatChance: 0.0,
           smartTarget: false,
           antiDropEnabled: false
         },
@@ -228,6 +265,7 @@
           aimError: 0.45,
           spikeChance: 0.58,
           blockChance: 0.42,
+          lipatChance: 0.65,
           smartTarget: false,
           antiDropEnabled: true
         },
@@ -237,6 +275,7 @@
           aimError: 0.12,
           spikeChance: 0.88,
           blockChance: 0.78,
+          lipatChance: 1.0,
           smartTarget: true,
           antiDropEnabled: true
         }
@@ -263,6 +302,11 @@
         btnReset: document.getElementById('btn-reset'),
         btnPlay: document.getElementById('btn-play'),
         btnKickMobile: document.getElementById('btn-kick-mobile'),
+        btnSpecial: document.getElementById('btn-special'),
+        powerBarBlue: document.getElementById('power-bar-blue'),
+        powerTextBlue: document.getElementById('power-text-blue'),
+        powerBarRed: document.getElementById('power-bar-red'),
+        powerTextRed: document.getElementById('power-text-red'),
         overlayScreen: document.getElementById('overlay-screen'),
         overlayTitle: document.getElementById('overlay-title'),
         overlaySubtitle: document.getElementById('overlay-subtitle'),
@@ -419,6 +463,9 @@
           jumpY: 0,
           vy: 0,
           kickAnim: 0,
+          actionType: 'none',
+          actionTimer: 0,
+          actionDuration: 0.30,
           walkPhase: 0,
           reactionTimer: 0,
           lastShotId: -1,
@@ -450,6 +497,8 @@
       const game = {
         state: 'menu',
         score: { blue: 0, red: 0 },
+        power: { blue: 0, red: 0 },
+        hitstopTimer: 0,
         servingTeam: 'blue',
         controlledRole: 'striker',
         cameraMode: 'broadcast',
@@ -522,6 +571,7 @@
         }
         keys[e.code] = true;
         if (e.code === 'Space' && !e.repeat) triggerUserAction();
+        if ((e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) triggerSpecialLipat();
         if ((e.code === 'Tab' || e.code === 'KeyC') && !e.repeat) cycleControlledRole();
         if (e.code === 'KeyV' && !e.repeat) toggleCamera();
       });
@@ -545,6 +595,7 @@
       ui.btnSwitchRole.addEventListener('click', (e) => { e.currentTarget.blur(); cycleControlledRole(); focusGame(); });
       ui.btnCamera.addEventListener('click', (e) => { e.currentTarget.blur(); toggleCamera(); focusGame(); });
       ui.btnKickMobile.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerUserAction(); });
+      ui.btnSpecial.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerSpecialLipat(); });
 
       ui.diffButtons.forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -576,6 +627,17 @@
         showBanner._t = setTimeout(() => ui.statusBanner.classList.add('hidden'), duration * 1000);
       }
 
+      function addPower(team, amount) {
+        game.power[team] = clamp(game.power[team] + amount, 0, CONFIG.POWER.MAX);
+      }
+
+      function startAction(player, type, duration = 0.32) {
+        player.actionType = type;
+        player.actionDuration = duration;
+        player.actionTimer = duration;
+        player.kickAnim = duration;
+      }
+
       function updateHUD() {
         ui.scoreBlue.textContent = game.score.blue;
         ui.scoreRed.textContent = game.score.red;
@@ -586,6 +648,19 @@
           : 'text-xs font-bold text-rose-300';
         ui.activeRoleBadge.textContent = CONFIG.ROLE_LABELS[game.controlledRole];
         ui.btnCamera.textContent = game.cameraMode === 'broadcast' ? 'Cam: Broadcast (V)' : 'Cam: Behind (V)';
+
+        const bp = Math.round(game.power.blue);
+        const rp = Math.round(game.power.red);
+        ui.powerBarBlue.style.width = `${bp}%`;
+        ui.powerTextBlue.textContent = `${bp}%`;
+        ui.powerBarRed.style.width = `${rp}%`;
+        ui.powerTextRed.textContent = `${rp}%`;
+
+        const ready = bp >= CONFIG.POWER.MAX;
+        ui.btnSpecial.textContent = ready ? 'LIPAT! (MAX)' : `LIPAT! (${bp}%)`;
+        ui.btnSpecial.className = ready
+          ? 'lipat-ready bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold px-4 py-2.5 sm:py-2 rounded-2xl shadow-xl text-xs sm:text-sm cursor-pointer transition border border-yellow-200'
+          : 'bg-slate-700/80 text-slate-300 font-bold px-4 py-2.5 sm:py-2 rounded-2xl shadow-xl text-xs sm:text-sm cursor-pointer transition border border-white/15';
 
         const showServeHint =
           (game.state === 'serve_wait' || game.state === 'serve_toss') &&
@@ -631,6 +706,8 @@
           p.jumpY = 0;
           p.vy = 0;
           p.kickAnim = 0;
+          p.actionType = 'none';
+          p.actionTimer = 0;
           p.reactionTimer = 0;
           p.lastShotId = -1;
           p.cooldown = 0;
@@ -657,6 +734,8 @@
       function startGame() {
         ui.overlayScreen.classList.add('hidden');
         game.score = { blue: 0, red: 0 };
+        game.power = { blue: 0, red: 0 };
+        game.hitstopTimer = 0;
         game.servingTeam = 'blue';
         game.blueDropStreak = 0;
         game.redAntiDropActive = false;
@@ -665,6 +744,8 @@
 
       function resetMatch() {
         game.score = { blue: 0, red: 0 };
+        game.power = { blue: 0, red: 0 };
+        game.hitstopTimer = 0;
         game.servingTeam = 'blue';
         game.blueDropStreak = 0;
         game.redAntiDropActive = false;
@@ -719,7 +800,6 @@
       }
 
       function performKick(player, forceAction = null) {
-        player.kickAnim = 0.30;
         player.cooldown = 0.36;
         game.shotId++;
 
@@ -730,6 +810,7 @@
         const isUser = (team === 'blue' && player.role === game.controlledRole);
 
         if (forceAction === 'serve_kick') {
+          startAction(player, 'serve_kick', 0.34);
           const aimSpread = team === 'blue' ? 0.30 : cfg.aimError * 1.3;
           let tx = (Math.random() - 0.5) * (CONFIG.COURT_WIDTH - 1.6);
           let tz = oppDir * (2.8 + Math.random() * 2.5);
@@ -774,15 +855,27 @@
 
         const feeder = getPlayer(team, 'feeder');
         const striker = getPlayer(team, 'striker');
-        const earlyUserSpike = isUser && player.role === 'striker' && ball.touches === 2 && player.pos.z < 1.65 && ball.pos.y > 1.35;
+        const isSpecialLipat = forceAction === 'roll_spike';
+        const isHeadHeight = ball.pos.y >= player.jumpY + 1.22;
+        const earlyNetAttack =
+          isSpecialLipat ||
+          (isUser && player.role === 'striker' && ball.touches === 2 && player.pos.z < 1.65 && ball.pos.y > 1.35);
 
-        if (ball.touches === 1) {
+        if (ball.touches === 1 && !isSpecialLipat) {
+          const anim = isHeadHeight ? 'heading' : 'sepak_sila';
+          startAction(player, anim, 0.30);
+          if (isHeadHeight && player.jumpY === 0) player.vy = 2.6;
+          addPower(team, CONFIG.POWER.RECEIVE_GAIN);
           computeArcVelocity(ball.pos, {
             x: feeder.homePos.x * 0.72,
             y: 2.05,
             z: team === 'blue' ? 2.15 : -2.15
           }, 0.86, ball.vel);
-        } else if (ball.touches === 2 && !earlyUserSpike) {
+        } else if (ball.touches === 2 && !earlyNetAttack) {
+          const anim = isHeadHeight ? 'heading' : 'sepak_sila';
+          startAction(player, anim, 0.30);
+          if (isHeadHeight && player.jumpY === 0) player.vy = 2.6;
+          addPower(team, CONFIG.POWER.SET_GAIN);
           computeArcVelocity(ball.pos, {
             x: striker.homePos.x * 0.55,
             y: 2.55,
@@ -791,6 +884,7 @@
         } else {
           let isSpike = true;
           let isDrop = false;
+          let useLipat = isSpecialLipat;
           let tx = (Math.random() - 0.5) * (CONFIG.COURT_WIDTH - 1.3);
           let tz = oppDir * (2.0 + Math.random() * 3.5);
 
@@ -798,7 +892,7 @@
             if (isUser) {
               const { ax, az } = getUserAimVector();
               if (ax !== 0) tx = ax * 2.25 + (Math.random() - 0.5) * 0.3;
-              if (az < 0) {
+              if (az < 0 && !useLipat) {
                 tz = -(1.25 + Math.random() * 0.8);
                 isDrop = true;
                 isSpike = false;
@@ -810,21 +904,40 @@
             tz = clamp(tz, -CONFIG.HALF_L + 0.45, -1.0);
             recordBlueAttackForAntiCheese(tz);
           } else {
-            isSpike = Math.random() < cfg.spikeChance;
-            if (cfg.smartTarget) {
+            if (!useLipat && game.power.red >= CONFIG.POWER.MAX && Math.random() < cfg.lipatChance) {
+              useLipat = true;
+            }
+            isSpike = useLipat || (Math.random() < cfg.spikeChance);
+            if (cfg.smartTarget || useLipat) {
               const userP = getPlayer('blue', game.controlledRole);
               tx = userP.pos.x > 0 ? -2.25 : 2.25;
               tz = userP.pos.z > 3.4 ? 1.65 : 5.25;
             }
-            tx = clamp(tx + (Math.random() - 0.5) * cfg.aimError * 2.0, -CONFIG.HALF_W + 0.35, CONFIG.HALF_W - 0.35);
-            tz = clamp(tz + (Math.random() - 0.5) * cfg.aimError * 1.5, 1.0, CONFIG.HALF_L - 0.45);
+            const errScale = useLipat ? 0.5 : 1.0;
+            tx = clamp(tx + (Math.random() - 0.5) * cfg.aimError * 2.0 * errScale, -CONFIG.HALF_W + 0.35, CONFIG.HALF_W - 0.35);
+            tz = clamp(tz + (Math.random() - 0.5) * cfg.aimError * 1.5 * errScale, 1.0, CONFIG.HALF_L - 0.45);
           }
 
-          if (isSpike) player.vy = 4.6;
-          const ft = isSpike ? 0.62 : (isDrop ? 0.78 : 1.05);
-          computeCrossNetVelocity(ball.pos, { x: tx, y: 0.15, z: tz }, ft, isSpike ? 0.18 : 0.35, ball.vel);
-          const label = isDrop ? 'DROP SHOT!' : (isSpike ? (team === 'blue' ? 'SPIKE!' : 'BOT SPIKE!') : 'LOB!');
-          showBanner(label, 0.7);
+          if (useLipat) {
+            game.power[team] = 0;
+            game.hitstopTimer = CONFIG.POWER.HITSTOP_DURATION;
+            player.vy = 5.4;
+            startAction(player, 'roll_spike', 0.52);
+            computeCrossNetVelocity(ball.pos, { x: tx, y: 0.12, z: tz }, 0.44, 0.16, ball.vel);
+            showBanner(team === 'blue' ? 'LIPAT GULUNG!' : 'BOT LIPAT!', 1.0);
+          } else {
+            addPower(team, CONFIG.POWER.ATTACK_GAIN);
+            if (isSpike) {
+              player.vy = 4.6;
+              startAction(player, 'spike', 0.34);
+            } else {
+              startAction(player, isHeadHeight ? 'heading' : 'sepak_sila', 0.30);
+            }
+            const ft = isSpike ? 0.62 : (isDrop ? 0.78 : 1.05);
+            computeCrossNetVelocity(ball.pos, { x: tx, y: 0.15, z: tz }, ft, isSpike ? 0.18 : 0.35, ball.vel);
+            const label = isDrop ? 'DROP SHOT!' : (isSpike ? (team === 'blue' ? 'SPIKE!' : 'BOT SPIKE!') : 'LOB!');
+            showBanner(label, 0.7);
+          }
         }
 
         updateHUD();
@@ -836,6 +949,28 @@
         const minY = p.jumpY + minYOff;
         const maxY = p.jumpY + maxYOff;
         return distXZ <= radiusXZ && ball.pos.y >= minY && ball.pos.y <= maxY;
+      }
+
+      // Special Button (E / Shift / LIPAT!): only fires when Blue Power Meter === 100%
+      function triggerSpecialLipat() {
+        if (game.state !== 'rally') return;
+        if (game.power.blue < CONFIG.POWER.MAX) {
+          showBanner(`POWER ${Math.round(game.power.blue)}% / 100%`, 0.7);
+          return;
+        }
+        const user = getPlayer('blue', game.controlledRole);
+        const hb = CONFIG.HITBOX;
+        if (user.cooldown > 0) return;
+
+        if (
+          ball.pos.z >= -0.30 &&
+          isBallTouchingBody(user, hb.USER_KICK_RADIUS_XZ + 0.14, 0.45, hb.USER_KICK_MAX_Y_OFFSET + 0.45)
+        ) {
+          performKick(user, 'roll_spike');
+        } else {
+          startAction(user, 'roll_spike', 0.48);
+          if (user.jumpY === 0) user.vy = 5.1;
+        }
       }
 
       function triggerUserAction() {
@@ -860,9 +995,15 @@
             performKick(user);
             return;
           }
-          user.kickAnim = 0.28;
-          if (user.jumpY === 0 && (user.pos.z < 1.6 || ball.pos.y > 1.45)) {
-            user.vy = 4.4;
+          const nearNetIncoming = user.pos.z < 1.55 && ball.lastTouchTeam === 'red';
+          if (nearNetIncoming) {
+            startAction(user, 'block', 0.36);
+            if (user.jumpY === 0) user.vy = 4.5;
+          } else if (ball.pos.y > 1.35) {
+            startAction(user, 'heading', 0.30);
+            if (user.jumpY === 0) user.vy = 3.8;
+          } else {
+            startAction(user, 'sepak_sila', 0.28);
           }
         }
       }
@@ -886,6 +1027,8 @@
             p.blockCooldown = 0.55;
             p.cooldown = 0.45;
             game.shotId++;
+            startAction(p, 'block', 0.38);
+            addPower(p.team, CONFIG.POWER.BLOCK_GAIN);
             const oppDir = p.team === 'blue' ? -1 : 1;
             const tx = clamp(ball.pos.x + (Math.random() - 0.5) * 1.4, -CONFIG.HALF_W + 0.5, CONFIG.HALF_W - 0.5);
             const tz = oppDir * (1.4 + Math.random() * 1.6);
@@ -893,7 +1036,7 @@
             ball.lastTouchTeam = p.team;
             ball.lastTouchPlayer = p;
             ball.touches = 0;
-            showBanner(p.team === 'blue' ? 'BLOCK!' : 'BOT BLOCK!', 0.85);
+            showBanner(p.team === 'blue' ? 'BLOCK! (+35% PWR)' : 'BOT BLOCK!', 0.85);
             updateHUD();
             return;
           }
@@ -1005,11 +1148,15 @@
           }
         }
 
-        // Mid-swing contact check for user (connects the instant ball touches foot/body during jump kick)
-        if (isUser && game.state === 'rally' && p.kickAnim > 0 && p.cooldown <= 0 && ball.pos.z >= -0.25) {
+        // Mid-swing contact check for user (connects the instant ball touches foot/body during jump kick or Lipat flip)
+        if (isUser && game.state === 'rally' && p.actionTimer > 0 && p.cooldown <= 0 && ball.pos.z >= -0.30) {
           const hb = CONFIG.HITBOX;
-          if (isBallTouchingBody(p, hb.USER_KICK_RADIUS_XZ, hb.KICK_MIN_Y_OFFSET, hb.USER_KICK_MAX_Y_OFFSET)) {
-            performKick(p);
+          const isFlipSwing = p.actionType === 'roll_spike' && game.power.blue >= CONFIG.POWER.MAX;
+          const rad = isFlipSwing ? hb.USER_KICK_RADIUS_XZ + 0.14 : hb.USER_KICK_RADIUS_XZ;
+          const minY = isFlipSwing ? 0.45 : hb.KICK_MIN_Y_OFFSET;
+          const maxY = isFlipSwing ? hb.USER_KICK_MAX_Y_OFFSET + 0.45 : hb.USER_KICK_MAX_Y_OFFSET;
+          if (isBallTouchingBody(p, rad, minY, maxY)) {
+            performKick(p, isFlipSwing ? 'roll_spike' : null);
           }
         }
 
@@ -1032,7 +1179,11 @@
           p.jumpY += p.vy * dt;
           if (p.jumpY <= 0) { p.jumpY = 0; p.vy = 0; }
         }
-        if (p.kickAnim > 0) p.kickAnim = Math.max(0, p.kickAnim - dt);
+        if (p.actionTimer > 0) {
+          p.actionTimer = Math.max(0, p.actionTimer - dt);
+          p.kickAnim = p.actionTimer;
+          if (p.actionTimer === 0) p.actionType = 'none';
+        }
       }
 
       // =======================================================================
@@ -1130,85 +1281,80 @@
         drawEllipseGround(p.pos.x, p.pos.z, Math.max(0.16, 0.28 - p.jumpY * 0.08), 'rgba(15, 23, 42, 0.35)');
 
         const y0 = p.jumpY;
-        const hipY = y0 + 0.70;
-        const shoulderY = y0 + 1.24;
-        const headY = y0 + 1.45;
+        const hipLocalY = 0.70;
+        const shoulderLocalY = 1.24;
+        const headLocalY = 1.45;
+        const pivotLocalY = 0.90;
 
-        const baseProj = project(p.pos.x, hipY, p.pos.z);
+        const baseProj = project(p.pos.x, y0 + hipLocalY, p.pos.z);
         if (!baseProj) return;
         const s = baseProj.scale;
 
-        // Helper to draw a visible joint dot in 3D space
-        const drawJointDot = (jx, jy, jz, radWorld, color) => {
-          const jp = project(jx, jy, jz);
-          if (!jp) return;
-          ctx.beginPath();
-          ctx.arc(jp.x, jp.y, Math.max(2, jp.scale * radWorld), 0, Math.PI * 2);
-          ctx.fillStyle = color;
-          ctx.fill();
-        };
-
-        // Articulated leg renderer: hip -> thigh -> knee -> shin -> ankle -> foot
-        // hipFlex > 0 swings thigh forward toward net; kneeBend >= 0 bends knee backward naturally
-        const renderLeg = (xOffset, hipFlex, kneeBend, toeLift = 0) => {
-          const thighLen = 0.35;
-          const shinLen = 0.31;
-          const footLen = 0.16;
-          const lx = p.pos.x + xOffset;
-
-          const hipYPos = hipY;
-          const hipZPos = p.pos.z;
-
-          const kneeY = hipYPos - thighLen * Math.cos(hipFlex);
-          const kneeZ = hipZPos + facing * thighLen * Math.sin(hipFlex);
-
-          const shinAngle = hipFlex - kneeBend;
-          const ankleY = kneeY - shinLen * Math.cos(shinAngle);
-          const ankleZ = kneeZ + facing * shinLen * Math.sin(shinAngle);
-
-          const toePitch = shinAngle * 0.55 + toeLift;
-          const toeY = ankleY + footLen * Math.sin(toePitch);
-          const toeZ = ankleZ + facing * footLen * Math.cos(toePitch);
-
-          // Thigh (upper leg)
-          drawLine3D(lx, hipYPos, hipZPos, lx, kneeY, kneeZ, limbColor, Math.max(2.5, s * 0.105));
-          // Shin (lower leg)
-          drawLine3D(lx, kneeY, kneeZ, lx, ankleY, ankleZ, bodyColor, Math.max(2.2, s * 0.085));
-          // Foot / shoe pointing forward
-          drawLine3D(lx, ankleY, ankleZ, lx, toeY, toeZ, '#0f172a', Math.max(2.2, s * 0.08));
-
-          // Visible hip, knee, and ankle joints
-          drawJointDot(lx, hipYPos, hipZPos, 0.052, '#e2e8f0');
-          drawJointDot(lx, kneeY, kneeZ, 0.050, '#f8fafc');
-          drawJointDot(lx, ankleY, ankleZ, 0.036, '#e2e8f0');
-        };
-
-        // Compute realistic hipFlex & kneeBend angles for kick, jump, walk, and ready stance
+        // Compute pose angles for 6 context-sensitive actions
+        let pitch = 0; // >0 leans forward toward net, <0 tilts backward (full -2π for backflip!)
+        let yaw = 0;   // turns shoulder/back toward net for defensive block
+        let roll = 0;  // subtle side twist during Lipat Gulung
         let lHip = 0.06, lKnee = 0.12, lToe = 0;
         let rHip = 0.06, rKnee = 0.12, rToe = 0;
-        let lArmZ = 0, rArmZ = 0;
+        let lArmZ = 0, rArmZ = 0, lArmY = -0.42, rArmY = -0.42;
 
-        if (p.kickAnim > 0) {
-          const phase = clamp(1 - p.kickAnim / 0.30, 0, 1);
+        if (p.actionTimer > 0) {
+          const phase = clamp(1 - p.actionTimer / (p.actionDuration || 0.30), 0, 1);
           const snap = Math.sin(phase * Math.PI);
-          // Kicking right leg: bends on wind-up then snaps straight toward the ball
-          rHip = 0.72 + snap * 0.85;
-          rKnee = phase < 0.35 ? lerp(0.95, 0.12, phase / 0.35) : lerp(0.12, 0.55, (phase - 0.35) / 0.65);
-          rToe = 0.25;
-          // Supporting left leg braced with slight knee bend
-          lHip = -0.22;
-          lKnee = 0.36;
-          lArmZ = -facing * 0.28;
-          rArmZ = facing * 0.28;
+
+          if (p.actionType === 'roll_spike') {
+            // LIPAT GULUNG: full 360° backflip + twist + snapping leg whip!
+            pitch = -phase * Math.PI * 2;
+            yaw = snap * 0.35;
+            roll = snap * 0.22;
+            rHip = 1.25 + snap * 0.60;
+            rKnee = phase < 0.30
+              ? lerp(0.25, 1.15, phase / 0.30)
+              : (phase < 0.65 ? lerp(1.15, 0.08, (phase - 0.30) / 0.35) : lerp(0.08, 0.72, (phase - 0.65) / 0.35));
+            rToe = 0.32;
+            lHip = 0.45; lKnee = 1.05;
+            lArmZ = 0.28; lArmY = -0.15;
+            rArmZ = -0.26; rArmY = -0.22;
+          } else if (p.actionType === 'block') {
+            // Defensive net block: turn side/back toward net with raised knees
+            pitch = -0.05;
+            yaw = snap * 1.18;
+            lHip = 0.62; lKnee = 0.95;
+            rHip = 0.68; rKnee = 0.98;
+            lArmZ = -0.08; lArmY = -0.32;
+            rArmZ = -0.08; rArmY = -0.32;
+          } else if (p.actionType === 'heading') {
+            // Header: forward torso snap toward incoming high ball
+            pitch = snap * 0.42;
+            lHip = 0.18; lKnee = 0.38;
+            rHip = -0.12; rKnee = 0.30;
+            lArmZ = -0.25; lArmY = -0.25;
+            rArmZ = -0.25; rArmY = -0.25;
+          } else if (p.actionType === 'sepak_sila') {
+            // Inside-foot receive kick (upright, controlled upward lift)
+            pitch = -0.08 * snap;
+            rHip = 0.52 + snap * 0.48;
+            rKnee = 0.72 - snap * 0.25;
+            rToe = -0.10;
+            lHip = -0.08; lKnee = 0.22;
+            lArmZ = -0.18; rArmZ = 0.18;
+          } else {
+            // Normal 'spike' or 'serve_kick'
+            pitch = -0.18 * snap;
+            rHip = 0.72 + snap * 0.85;
+            rKnee = phase < 0.35 ? lerp(0.95, 0.12, phase / 0.35) : lerp(0.12, 0.55, (phase - 0.35) / 0.65);
+            rToe = 0.25;
+            lHip = -0.22; lKnee = 0.36;
+            lArmZ = -0.28; rArmZ = 0.28;
+          }
         } else if (p.jumpY > 0.08) {
-          // Mid-air knee tuck
           lHip = 0.45; lKnee = 0.85; lToe = -0.15;
           rHip = 0.35; rKnee = 0.78; rToe = -0.15;
-          lArmZ = facing * 0.22;
-          rArmZ = facing * 0.22;
+          lArmZ = 0.22; rArmZ = 0.22;
         } else if (p.walkPhase > 0) {
           const sL = Math.sin(p.walkPhase);
           const sR = Math.sin(p.walkPhase + Math.PI);
+          pitch = 0.05;
           lHip = sL * 0.52;
           lKnee = 0.08 + Math.max(0, -sL) * 0.68;
           rHip = sR * 0.52;
@@ -1217,32 +1363,91 @@
           rArmZ = -sR * 0.24;
         }
 
-        // Legs (articulated with hip, knee, and ankle joints)
+        // Transform local rig coords (lx, ly, lz_forward) -> world 3D with pitch/yaw/roll
+        const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+        const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+        const cosR = Math.cos(roll), sinR = Math.sin(roll);
+        const xf = (lx, ly, lzFwd) => {
+          const yRel = ly - pivotLocalY;
+          // 1) Pitch (backflip around X axis)
+          const y1 = yRel * cosP - lzFwd * sinP;
+          const z1 = yRel * sinP + lzFwd * cosP;
+          // 2) Roll (subtle twist around Z axis)
+          const x2 = lx * cosR - y1 * sinR;
+          const y2 = lx * sinR + y1 * cosR;
+          // 3) Yaw (turn shoulder/back around Y axis)
+          const x3 = x2 * cosY + z1 * sinY;
+          const z3 = -x2 * sinY + z1 * cosY;
+          return [p.pos.x + x3, y0 + pivotLocalY + y2, p.pos.z + facing * z3];
+        };
+
+        const drawSeg = (a, b, color, width) => {
+          drawLine3D(a[0], a[1], a[2], b[0], b[1], b[2], color, width);
+        };
+        const drawJointDot = (pt, radWorld, color) => {
+          const jp = project(pt[0], pt[1], pt[2]);
+          if (!jp) return;
+          ctx.beginPath();
+          ctx.arc(jp.x, jp.y, Math.max(2, jp.scale * radWorld), 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.fill();
+        };
+
+        // Articulated leg renderer: hip -> thigh -> knee -> shin -> ankle -> foot
+        const renderLeg = (xOffset, hipFlex, kneeBend, toeLift = 0) => {
+          const thighLen = 0.35;
+          const shinLen = 0.31;
+          const footLen = 0.16;
+
+          const hipLoc = [xOffset, hipLocalY, 0];
+          const kneeLoc = [xOffset, hipLocalY - thighLen * Math.cos(hipFlex), thighLen * Math.sin(hipFlex)];
+          const shinAngle = hipFlex - kneeBend;
+          const ankleLoc = [xOffset, kneeLoc[1] - shinLen * Math.cos(shinAngle), kneeLoc[2] + shinLen * Math.sin(shinAngle)];
+          const toePitch = shinAngle * 0.55 + toeLift;
+          const toeLoc = [xOffset, ankleLoc[1] + footLen * Math.sin(toePitch), ankleLoc[2] + footLen * Math.cos(toePitch)];
+
+          const wHip = xf(hipLoc[0], hipLoc[1], hipLoc[2]);
+          const wKnee = xf(kneeLoc[0], kneeLoc[1], kneeLoc[2]);
+          const wAnkle = xf(ankleLoc[0], ankleLoc[1], ankleLoc[2]);
+          const wToe = xf(toeLoc[0], toeLoc[1], toeLoc[2]);
+
+          drawSeg(wHip, wKnee, limbColor, Math.max(2.5, s * 0.105));
+          drawSeg(wKnee, wAnkle, bodyColor, Math.max(2.2, s * 0.085));
+          drawSeg(wAnkle, wToe, '#0f172a', Math.max(2.2, s * 0.08));
+
+          drawJointDot(wHip, 0.052, '#e2e8f0');
+          drawJointDot(wKnee, 0.050, '#f8fafc');
+          drawJointDot(wAnkle, 0.036, '#e2e8f0');
+        };
+
         renderLeg(-0.09, lHip, lKnee, lToe);
         renderLeg(0.09, rHip, rKnee, rToe);
 
         // Torso
-        drawLine3D(p.pos.x, hipY, p.pos.z, p.pos.x, shoulderY, p.pos.z, bodyColor, Math.max(3, s * 0.15));
+        const wHipC = xf(0, hipLocalY, 0);
+        const wShC = xf(0, shoulderLocalY, 0);
+        drawSeg(wHipC, wShC, bodyColor, Math.max(3, s * 0.15));
 
         // Arms
-        drawLine3D(p.pos.x - 0.14, shoulderY, p.pos.z, p.pos.x - 0.17, shoulderY - 0.42, p.pos.z + lArmZ, bodyColor, Math.max(2, s * 0.075));
-        drawLine3D(p.pos.x + 0.14, shoulderY, p.pos.z, p.pos.x + 0.17, shoulderY - 0.42, p.pos.z + rArmZ, bodyColor, Math.max(2, s * 0.075));
+        drawSeg(xf(-0.14, shoulderLocalY, 0), xf(-0.17, shoulderLocalY + lArmY, lArmZ), bodyColor, Math.max(2, s * 0.075));
+        drawSeg(xf(0.14, shoulderLocalY, 0), xf(0.17, shoulderLocalY + rArmY, rArmZ), bodyColor, Math.max(2, s * 0.075));
 
         // Head
-        const headP = project(p.pos.x, headY, p.pos.z);
+        const wHead = xf(0, headLocalY, 0);
+        const headP = project(wHead[0], wHead[1], wHead[2]);
         if (headP) {
           const hr = Math.max(3, headP.scale * 0.14);
           ctx.beginPath();
           ctx.arc(headP.x, headP.y, hr, 0, Math.PI * 2);
           ctx.fillStyle = '#fef3c7';
           ctx.fill();
-          ctx.strokeStyle = limbColor;
-          ctx.lineWidth = Math.max(1.5, hr * 0.22);
+          ctx.strokeStyle = p.actionType === 'roll_spike' ? '#facc15' : limbColor;
+          ctx.lineWidth = Math.max(1.5, hr * 0.24);
           ctx.stroke();
         }
 
-        // Role dot above head
-        const dotP = project(p.pos.x, headY + 0.24, p.pos.z);
+        // Role dot above head (stays upright in world space above player)
+        const dotP = project(p.pos.x, y0 + 1.72, p.pos.z);
         if (dotP) {
           ctx.beginPath();
           ctx.arc(dotP.x, dotP.y, Math.max(2.5, dotP.scale * 0.05), 0, Math.PI * 2);
@@ -1369,6 +1574,11 @@
         lastTime = now;
 
         updateCamera(0.08);
+        if (game.hitstopTimer > 0) {
+          game.hitstopTimer = Math.max(0, game.hitstopTimer - dt);
+          renderScene();
+          return;
+        }
         stepBallAndRules(dt);
 
         game.predictedKick = predictBallLanding(ball.pos, ball.vel, CONFIG.GRAVITY, 0.62);

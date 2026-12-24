@@ -1138,26 +1138,88 @@
         if (!baseProj) return;
         const s = baseProj.scale;
 
-        // Limb offsets (kick or walk swing)
-        let lFootZ = 0, rFootZ = 0, rFootY = y0;
+        // Helper to draw a visible joint dot in 3D space
+        const drawJointDot = (jx, jy, jz, radWorld, color) => {
+          const jp = project(jx, jy, jz);
+          if (!jp) return;
+          ctx.beginPath();
+          ctx.arc(jp.x, jp.y, Math.max(2, jp.scale * radWorld), 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.fill();
+        };
+
+        // Articulated leg renderer: hip -> thigh -> knee -> shin -> ankle -> foot
+        // hipFlex > 0 swings thigh forward toward net; kneeBend >= 0 bends knee backward naturally
+        const renderLeg = (xOffset, hipFlex, kneeBend, toeLift = 0) => {
+          const thighLen = 0.35;
+          const shinLen = 0.31;
+          const footLen = 0.16;
+          const lx = p.pos.x + xOffset;
+
+          const hipYPos = hipY;
+          const hipZPos = p.pos.z;
+
+          const kneeY = hipYPos - thighLen * Math.cos(hipFlex);
+          const kneeZ = hipZPos + facing * thighLen * Math.sin(hipFlex);
+
+          const shinAngle = hipFlex - kneeBend;
+          const ankleY = kneeY - shinLen * Math.cos(shinAngle);
+          const ankleZ = kneeZ + facing * shinLen * Math.sin(shinAngle);
+
+          const toePitch = shinAngle * 0.55 + toeLift;
+          const toeY = ankleY + footLen * Math.sin(toePitch);
+          const toeZ = ankleZ + facing * footLen * Math.cos(toePitch);
+
+          // Thigh (upper leg)
+          drawLine3D(lx, hipYPos, hipZPos, lx, kneeY, kneeZ, limbColor, Math.max(2.5, s * 0.105));
+          // Shin (lower leg)
+          drawLine3D(lx, kneeY, kneeZ, lx, ankleY, ankleZ, bodyColor, Math.max(2.2, s * 0.085));
+          // Foot / shoe pointing forward
+          drawLine3D(lx, ankleY, ankleZ, lx, toeY, toeZ, '#0f172a', Math.max(2.2, s * 0.08));
+
+          // Visible hip, knee, and ankle joints
+          drawJointDot(lx, hipYPos, hipZPos, 0.052, '#e2e8f0');
+          drawJointDot(lx, kneeY, kneeZ, 0.050, '#f8fafc');
+          drawJointDot(lx, ankleY, ankleZ, 0.036, '#e2e8f0');
+        };
+
+        // Compute realistic hipFlex & kneeBend angles for kick, jump, walk, and ready stance
+        let lHip = 0.06, lKnee = 0.12, lToe = 0;
+        let rHip = 0.06, rKnee = 0.12, rToe = 0;
         let lArmZ = 0, rArmZ = 0;
+
         if (p.kickAnim > 0) {
-          rFootZ = facing * 0.58;
-          rFootY = y0 + 0.55;
-          lFootZ = -facing * 0.16;
+          const phase = clamp(1 - p.kickAnim / 0.30, 0, 1);
+          const snap = Math.sin(phase * Math.PI);
+          // Kicking right leg: bends on wind-up then snaps straight toward the ball
+          rHip = 0.72 + snap * 0.85;
+          rKnee = phase < 0.35 ? lerp(0.95, 0.12, phase / 0.35) : lerp(0.12, 0.55, (phase - 0.35) / 0.65);
+          rToe = 0.25;
+          // Supporting left leg braced with slight knee bend
+          lHip = -0.22;
+          lKnee = 0.36;
           lArmZ = -facing * 0.28;
           rArmZ = facing * 0.28;
+        } else if (p.jumpY > 0.08) {
+          // Mid-air knee tuck
+          lHip = 0.45; lKnee = 0.85; lToe = -0.15;
+          rHip = 0.35; rKnee = 0.78; rToe = -0.15;
+          lArmZ = facing * 0.22;
+          rArmZ = facing * 0.22;
         } else if (p.walkPhase > 0) {
-          const swing = Math.sin(p.walkPhase) * 0.25;
-          lFootZ = swing;
-          rFootZ = -swing;
-          lArmZ = -swing * 0.8;
-          rArmZ = swing * 0.8;
+          const sL = Math.sin(p.walkPhase);
+          const sR = Math.sin(p.walkPhase + Math.PI);
+          lHip = sL * 0.52;
+          lKnee = 0.08 + Math.max(0, -sL) * 0.68;
+          rHip = sR * 0.52;
+          rKnee = 0.08 + Math.max(0, -sR) * 0.68;
+          lArmZ = -sL * 0.24;
+          rArmZ = -sR * 0.24;
         }
 
-        // Legs
-        drawLine3D(p.pos.x - 0.09, hipY, p.pos.z, p.pos.x - 0.09, y0, p.pos.z + lFootZ, limbColor, Math.max(2, s * 0.095));
-        drawLine3D(p.pos.x + 0.09, hipY, p.pos.z, p.pos.x + 0.09, rFootY, p.pos.z + rFootZ, limbColor, Math.max(2, s * 0.095));
+        // Legs (articulated with hip, knee, and ankle joints)
+        renderLeg(-0.09, lHip, lKnee, lToe);
+        renderLeg(0.09, rHip, rKnee, rToe);
 
         // Torso
         drawLine3D(p.pos.x, hipY, p.pos.z, p.pos.x, shoulderY, p.pos.z, bodyColor, Math.max(3, s * 0.15));

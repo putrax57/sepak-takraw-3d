@@ -468,10 +468,58 @@
         return pivot;
       };
 
+      const matJoint = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.15 });
+      const matShoe = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.65 });
+
+      const createLeg = (xOffset) => {
+        const thighLen = 0.35;
+        const shinLen = 0.31;
+
+        // Hip pivot (top of leg)
+        const hip = new THREE.Group();
+        hip.position.set(xOffset, 0.70, 0);
+        const hipBall = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 10), matJoint);
+        hip.add(hipBall);
+
+        // Thigh segment
+        const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.048, thighLen, 10), matAccent);
+        thigh.position.y = -thighLen / 2;
+        thigh.castShadow = true;
+        hip.add(thigh);
+
+        // Knee pivot (bends backward with positive rotation.x)
+        const knee = new THREE.Group();
+        knee.position.y = -thighLen;
+        const kneeBall = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), matJoint);
+        knee.add(kneeBall);
+        hip.add(knee);
+
+        // Shin segment
+        const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.038, shinLen, 10), matBody);
+        shin.position.y = -shinLen / 2;
+        shin.castShadow = true;
+        knee.add(shin);
+
+        // Ankle pivot + foot/shoe pointing forward (+Z in player local space)
+        const ankle = new THREE.Group();
+        ankle.position.y = -shinLen;
+        const ankleBall = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), matJoint);
+        ankle.add(ankleBall);
+
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.048, 0.17), matShoe);
+        foot.position.set(0, -0.018, 0.055);
+        foot.castShadow = true;
+        ankle.add(foot);
+        knee.add(ankle);
+
+        rig.add(hip);
+        return { hip, knee, ankle };
+      };
+
       const leftArm = createLimb(0.46, 0.042, matBody, -0.14, 1.24);
       const rightArm = createLimb(0.46, 0.042, matBody, 0.14, 1.24);
-      const leftLeg = createLimb(0.68, 0.052, matAccent, -0.09, 0.70);
-      const rightLeg = createLimb(0.68, 0.052, matAccent, 0.09, 0.70);
+      const leftLeg = createLeg(-0.09);
+      const rightLeg = createLeg(0.09);
 
       root.rotation.y = team === 'blue' ? Math.PI : 0;
       scene.add(root);
@@ -1209,22 +1257,68 @@
         }
       }
 
-      // Lightweight procedural matchstick animation
+      // Lightweight procedural matchstick animation with hip/knee/ankle joints
+      const ease = (curr, target, factor = 0.22) => curr + (target - curr) * factor;
+
       if (p.kickAnim > 0) {
         p.kickAnim -= dt;
-        p.rightLeg.rotation.x = -1.45;
-        p.leftLeg.rotation.x = 0.35;
-        p.leftArm.rotation.x = -0.6;
-        p.rightArm.rotation.x = 0.6;
+        // Phase goes 0 (start of kick) -> 1 (end of follow-through)
+        const phase = THREE.MathUtils.clamp(1 - p.kickAnim / 0.30, 0, 1);
+        const snap = Math.sin(phase * Math.PI); // peaks mid-swing
+
+        // Kicking right leg: thigh swings up/forward, knee bends on wind-up then snaps straighter at contact
+        const rHip = -0.75 - snap * 0.85;
+        const rKnee = phase < 0.35 ? THREE.MathUtils.lerp(0.95, 0.12, phase / 0.35) : THREE.MathUtils.lerp(0.12, 0.55, (phase - 0.35) / 0.65);
+        const rAnkle = -0.25 + snap * 0.15;
+
+        p.rightLeg.hip.rotation.x = rHip;
+        p.rightLeg.knee.rotation.x = rKnee;
+        p.rightLeg.ankle.rotation.x = rAnkle;
+
+        // Supporting left leg: braced slightly behind with natural knee flex
+        p.leftLeg.hip.rotation.x = 0.22;
+        p.leftLeg.knee.rotation.x = 0.36;
+        p.leftLeg.ankle.rotation.x = -0.18;
+
+        p.leftArm.rotation.x = -0.65;
+        p.rightArm.rotation.x = 0.55;
+      } else if (p.rig.position.y > 0.08) {
+        // Mid-air tuck for jumps and blocks
+        p.leftLeg.hip.rotation.x = ease(p.leftLeg.hip.rotation.x, -0.45, 0.28);
+        p.leftLeg.knee.rotation.x = ease(p.leftLeg.knee.rotation.x, 0.85, 0.28);
+        p.leftLeg.ankle.rotation.x = ease(p.leftLeg.ankle.rotation.x, 0.22, 0.28);
+
+        p.rightLeg.hip.rotation.x = ease(p.rightLeg.hip.rotation.x, -0.35, 0.28);
+        p.rightLeg.knee.rotation.x = ease(p.rightLeg.knee.rotation.x, 0.78, 0.28);
+        p.rightLeg.ankle.rotation.x = ease(p.rightLeg.ankle.rotation.x, 0.22, 0.28);
+
+        p.leftArm.rotation.x = ease(p.leftArm.rotation.x, -0.8, 0.2);
+        p.rightArm.rotation.x = ease(p.rightArm.rotation.x, -0.8, 0.2);
       } else if (len > 0.01) {
-        const swing = Math.sin(p.walkPhase) * 0.55;
-        p.leftLeg.rotation.x = swing;
-        p.rightLeg.rotation.x = -swing;
-        p.leftArm.rotation.x = -swing * 0.8;
-        p.rightArm.rotation.x = swing * 0.8;
+        const sL = Math.sin(p.walkPhase);
+        const sR = Math.sin(p.walkPhase + Math.PI);
+
+        // Hip swings forward/back; knee only bends backward (+) naturally on lifted/trailing phase
+        p.leftLeg.hip.rotation.x = sL * 0.52;
+        p.leftLeg.knee.rotation.x = 0.08 + Math.max(0, -sL) * 0.68;
+        p.leftLeg.ankle.rotation.x = -sL * 0.14;
+
+        p.rightLeg.hip.rotation.x = sR * 0.52;
+        p.rightLeg.knee.rotation.x = 0.08 + Math.max(0, -sR) * 0.68;
+        p.rightLeg.ankle.rotation.x = -sR * 0.14;
+
+        p.leftArm.rotation.x = -sL * 0.48;
+        p.rightArm.rotation.x = -sR * 0.48;
       } else {
-        p.leftLeg.rotation.x *= 0.85;
-        p.rightLeg.rotation.x *= 0.85;
+        // Athletic ready stance (slight natural knee bend)
+        p.leftLeg.hip.rotation.x = ease(p.leftLeg.hip.rotation.x, -0.06, 0.2);
+        p.leftLeg.knee.rotation.x = ease(p.leftLeg.knee.rotation.x, 0.12, 0.2);
+        p.leftLeg.ankle.rotation.x = ease(p.leftLeg.ankle.rotation.x, -0.06, 0.2);
+
+        p.rightLeg.hip.rotation.x = ease(p.rightLeg.hip.rotation.x, -0.06, 0.2);
+        p.rightLeg.knee.rotation.x = ease(p.rightLeg.knee.rotation.x, 0.12, 0.2);
+        p.rightLeg.ankle.rotation.x = ease(p.rightLeg.ankle.rotation.x, -0.06, 0.2);
+
         p.leftArm.rotation.x *= 0.85;
         p.rightArm.rotation.x *= 0.85;
       }

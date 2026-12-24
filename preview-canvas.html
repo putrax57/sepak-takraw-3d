@@ -232,6 +232,15 @@
           ATTACK_GAIN: 15,
           BLOCK_GAIN: 35,
           HITSTOP_DURATION: 0.06
+        },
+        // Split Landing Marker: yellow = ball floor spot, cyan/green = player stand assist spot
+        ASSIST: {
+          ENABLED: true,
+          TARGET_Y: 0.65,        // Ketinggian sepakan ideal (kaki/betis/lutut: 0.55 - 0.80m)
+          OFFSET_BACK_Z: 0.38,   // Anjak belakang (+Z) supaya bola jatuh tepat depan kaki (cuba 0.25 - 0.55m)
+          OFFSET_X: 0.0,         // Anjak sisi (X) jika perlu
+          RING_RADIUS: 0.34,     // Jejari bulatan berdiri pemain
+          SNAP_HINT_DIST: 0.45   // Bila jarak pemain <= nilai ini, bulatan bertukar HIJAU ("Ready!")
         }
       };
 
@@ -1252,11 +1261,49 @@
         const userP = getPlayer('blue', game.controlledRole);
         drawRing3D(userP.pos.x, 0.02, userP.pos.z, 0.42, 0, Math.PI * 2, '#facc15', 3.2, 24);
 
-        // Ball shadow & landing ring
+        // Ball shadow & split landing markers
         drawEllipseGround(ball.pos.x, ball.pos.z, Math.max(0.08, 0.14 - ball.pos.y * 0.015), 'rgba(15, 23, 42, 0.38)');
-        if (game.state === 'rally' || game.state === 'serve_toss') {
-          const r = clamp(0.18 + ball.pos.y * 0.04, 0.16, 0.34);
-          drawRing3D(game.predictedFloor.x, 0.02, game.predictedFloor.z, r, 0, Math.PI * 2, '#fef08a', 2.6, 20);
+        const showMarkers = game.state === 'rally' || game.state === 'serve_toss';
+        if (showMarkers) {
+          // 1) Floor landing ring (YELLOW = exact spot ball hits floor)
+          const rFloor = clamp(0.16 + ball.pos.y * 0.03, 0.14, 0.24);
+          drawRing3D(game.predictedFloor.x, 0.02, game.predictedFloor.z, rFloor, 0, Math.PI * 2, '#fef08a', 2.4, 20);
+
+          // 2) Player stand assist ring (CYAN -> GREEN when standing inside; ONLY on player's side z >= -0.05)
+          const speedSq = ball.vel.x * ball.vel.x + ball.vel.y * ball.vel.y + ball.vel.z * ball.vel.z;
+          if (CONFIG.ASSIST.ENABLED && game.predictedKick.z >= -0.05 && speedSq > 0.04) {
+            const ax = clamp(game.predictedKick.x + CONFIG.ASSIST.OFFSET_X, -CONFIG.HALF_W - 0.3, CONFIG.HALF_W + 0.3);
+            const az = clamp(game.predictedKick.z + CONFIG.ASSIST.OFFSET_BACK_Z, 0.36, CONFIG.HALF_L + 0.55);
+            const distToAssist = Math.hypot(userP.pos.x - ax, userP.pos.z - az);
+            const inPosition = distToAssist <= CONFIG.ASSIST.SNAP_HINT_DIST;
+            const ringColor = inPosition ? '#4ade80' : '#38bdf8';
+
+            // Connector line between yellow floor spot and player stand spot
+            drawLine3D(game.predictedFloor.x, 0.018, game.predictedFloor.z, ax, 0.018, az, 'rgba(125, 211, 252, 0.72)', 1.8);
+
+            // Base assist stand circle
+            drawRing3D(ax, 0.024, az, CONFIG.ASSIST.RING_RADIUS, 0, Math.PI * 2, ringColor, inPosition ? 3.4 : 2.6, 24);
+
+            // Shrinking timing ring as ball approaches ideal kick height (TARGET_Y)
+            const tKick = game.predictedKick.timeToLand;
+            if (tKick > 0 && tKick <= 0.75) {
+              const rTiming = CONFIG.ASSIST.RING_RADIUS * (1.0 + (tKick / 0.75) * 0.9);
+              drawRing3D(ax, 0.026, az, rTiming, 0, Math.PI * 2, inPosition ? 'rgba(74, 222, 128, 0.85)' : 'rgba(56, 189, 248, 0.6)', 2.0, 24);
+            }
+
+            // Tiny "SIAP!" label right beside the green ring when player is in position
+            if (inPosition && tKick > 0 && tKick <= 0.85) {
+              const ap = project(ax, 0.05, az + CONFIG.ASSIST.RING_RADIUS + 0.16);
+              if (ap) {
+                ctx.save();
+                ctx.font = 'bold 11px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#4ade80';
+                ctx.fillText('READY', ap.x, ap.y);
+                ctx.restore();
+              }
+            }
+          }
         }
       }
 
@@ -1670,7 +1717,7 @@
         }
         stepBallAndRules(dt);
 
-        game.predictedKick = predictBallLanding(ball.pos, ball.vel, CONFIG.GRAVITY, 0.62);
+        game.predictedKick = predictBallLanding(ball.pos, ball.vel, CONFIG.GRAVITY, CONFIG.ASSIST.TARGET_Y);
         game.predictedFloor = predictBallLanding(ball.pos, ball.vel, CONFIG.GRAVITY, CONFIG.BALL_RADIUS);
 
         updateActiveChasers();

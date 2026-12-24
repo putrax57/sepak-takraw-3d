@@ -231,6 +231,15 @@
         ATTACK_GAIN: 15,   // Normal Touch 3 attack
         BLOCK_GAIN: 35,    // Net body/leg block
         HITSTOP_DURATION: 0.06
+      },
+      // Split Landing Marker: yellow = ball floor spot, cyan/green = player stand assist spot
+      ASSIST: {
+        ENABLED: true,
+        TARGET_Y: 0.65,        // Ketinggian sepakan ideal (kaki/betis/lutut: 0.55 - 0.80m)
+        OFFSET_BACK_Z: 0.38,   // Anjak belakang (+Z) supaya bola jatuh tepat depan kaki (cuba 0.25 - 0.55m)
+        OFFSET_X: 0.0,         // Anjak sisi (X) jika perlu
+        RING_RADIUS: 0.34,     // Jejari bulatan berdiri pemain
+        SNAP_HINT_DIST: 0.45   // Bila jarak pemain <= nilai ini, bulatan bertukar HIJAU ("Ready!")
       }
     };
 
@@ -637,14 +646,47 @@
     ballGroup.add(seam1, seam2);
     scene.add(ballGroup);
 
-    // Ground landing ring (directly reflects ball landing / depth cue)
+    // Ground landing ring #1 (YELLOW = exact spot where ball hits the floor)
     const landingRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.16, 0.25, 24),
-      new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
+      new THREE.RingGeometry(0.14, 0.21, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide, transparent: true, opacity: 0.90 })
     );
     landingRing.rotation.x = -Math.PI / 2;
     landingRing.position.y = 0.016;
     scene.add(landingRing);
+
+    // Assist stand ring #2 (CYAN -> GREEN when player is inside = ideal spot to stand before kicking!)
+    const assistRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
+    const assistRing = new THREE.Mesh(
+      new THREE.RingGeometry(CONFIG.ASSIST.RING_RADIUS - 0.04, CONFIG.ASSIST.RING_RADIUS, 28),
+      assistRingMat
+    );
+    assistRing.rotation.x = -Math.PI / 2;
+    assistRing.position.y = 0.022;
+    assistRing.visible = false;
+    scene.add(assistRing);
+
+    // Shrinking timing ring inside assistRing so player only needs to time SPACE
+    const assistTimingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.65 });
+    const assistTimingRing = new THREE.Mesh(
+      new THREE.RingGeometry(CONFIG.ASSIST.RING_RADIUS - 0.025, CONFIG.ASSIST.RING_RADIUS + 0.005, 28),
+      assistTimingMat
+    );
+    assistTimingRing.rotation.x = -Math.PI / 2;
+    assistTimingRing.position.y = 0.024;
+    assistTimingRing.visible = false;
+    scene.add(assistTimingRing);
+
+    // Connector line between floor landing spot (yellow) and player stand assist spot (cyan/green)
+    const assistLinkPositions = new Float32Array(6);
+    const assistLinkGeo = new THREE.BufferGeometry();
+    assistLinkGeo.setAttribute('position', new THREE.BufferAttribute(assistLinkPositions, 3));
+    const assistLink = new THREE.Line(
+      assistLinkGeo,
+      new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.65, depthWrite: false })
+    );
+    assistLink.visible = false;
+    scene.add(assistLink);
 
     // Subtle ground shadow directly underneath ball X/Z for instant vertical height cues
     const ballShadow = new THREE.Mesh(
@@ -1673,18 +1715,58 @@
 
       stepBallAndRules(dt);
 
-      // Update ball trajectory predictions (kick height for bots, floor height for landing ring)
-      game.predictedKick = predictBallLanding(ball.pos, ball.vel, CONFIG.GRAVITY, 0.62);
+      // Update ball trajectory predictions (CONFIG.ASSIST.TARGET_Y for kick assist/bots, floor for landing ring)
+      game.predictedKick = predictBallLanding(ball.pos, ball.vel, CONFIG.GRAVITY, CONFIG.ASSIST.TARGET_Y);
       game.predictedFloor = predictBallLanding(ball.pos, ball.vel, CONFIG.GRAVITY, CONFIG.BALL_RADIUS);
 
-      // Update landing ring & direct shadow
+      // Update landing ring #1 (yellow floor spot) & direct shadow
       const showRing = game.state === 'rally' || game.state === 'serve_toss';
       landingRing.visible = showRing;
       if (showRing) {
         landingRing.position.set(game.predictedFloor.x, 0.016, game.predictedFloor.z);
-        const scale = Math.max(0.65, Math.min(1.4, 0.72 + ball.pos.y * 0.18));
+        const scale = Math.max(0.70, Math.min(1.25, 0.78 + ball.pos.y * 0.12));
         landingRing.scale.set(scale, scale, 1);
       }
+
+      // Update player assist stand ring #2 (ONLY on Blue player's side: z >= -0.05)
+      const showAssist = CONFIG.ASSIST.ENABLED && showRing && game.predictedKick.z >= -0.05 && ball.vel.lengthSq() > 0.04;
+      assistRing.visible = showAssist;
+      assistLink.visible = showAssist;
+      if (showAssist) {
+        const ax = THREE.MathUtils.clamp(game.predictedKick.x + CONFIG.ASSIST.OFFSET_X, -CONFIG.HALF_W - 0.3, CONFIG.HALF_W + 0.3);
+        const az = THREE.MathUtils.clamp(game.predictedKick.z + CONFIG.ASSIST.OFFSET_BACK_Z, 0.36, CONFIG.HALF_L + 0.55);
+        assistRing.position.set(ax, 0.022, az);
+
+        const userP = getPlayer('blue', game.controlledRole);
+        const distToAssist = Math.hypot(userP.pos.x - ax, userP.pos.z - az);
+        const inPosition = distToAssist <= CONFIG.ASSIST.SNAP_HINT_DIST;
+        const colorHex = inPosition ? 0x4ade80 : 0x38bdf8;
+        assistRingMat.color.setHex(colorHex);
+        assistTimingMat.color.setHex(colorHex);
+
+        // Shrinking timing ring as ball approaches kick height
+        const tKick = game.predictedKick.timeToLand;
+        const showTiming = tKick > 0 && tKick <= 0.75;
+        assistTimingRing.visible = showTiming;
+        if (showTiming) {
+          const timingScale = 1.0 + (tKick / 0.75) * 0.9;
+          assistTimingRing.position.set(ax, 0.024, az);
+          assistTimingRing.scale.set(timingScale, timingScale, 1);
+          assistTimingMat.opacity = inPosition ? 0.85 : 0.55;
+        }
+
+        // Connector line: yellow floor spot <-> cyan/green player stand spot
+        assistLinkPositions[0] = game.predictedFloor.x;
+        assistLinkPositions[1] = 0.018;
+        assistLinkPositions[2] = game.predictedFloor.z;
+        assistLinkPositions[3] = ax;
+        assistLinkPositions[4] = 0.018;
+        assistLinkPositions[5] = az;
+        assistLinkGeo.attributes.position.needsUpdate = true;
+      } else {
+        assistTimingRing.visible = false;
+      }
+
       ballShadow.position.set(ball.pos.x, 0.012, ball.pos.z);
       const shadowScale = Math.max(0.45, 1.0 - ball.pos.y * 0.12);
       ballShadow.scale.set(shadowScale, shadowScale, 1);

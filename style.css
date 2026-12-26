@@ -243,6 +243,76 @@ html, body {
 .hud-btn:active { transform: scale(0.95); }
 .hud-btn-danger { color: #fecdd3; }
 .hud-btn-danger:hover { background: rgba(244, 63, 94, 0.32); }
+.hud-btn-pause { color: #fde68a; }
+.hud-btn-pause.active {
+  background: #fbbf24;
+  color: #020617;
+  border-color: #fef08a;
+}
+
+/* ---------- Pause / Adjust Court Camera Bar ---------- */
+.pause-bar {
+  position: fixed;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 32;
+  width: min(520px, calc(100vw - 24px));
+  padding: 12px 16px;
+  border-radius: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pause-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pause-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #fcd34d;
+  letter-spacing: 0.05em;
+}
+
+.pause-readout {
+  font-size: 12px;
+  font-weight: 700;
+  color: #e2e8f0;
+  font-variant-numeric: tabular-nums;
+}
+
+.pause-tip {
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.pause-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.btn-resume {
+  border: none;
+  background: #10b981;
+  color: #022c22;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 8px 16px;
+  border-radius: 11px;
+  cursor: pointer;
+}
+.btn-resume:active {
+  background: #34d399;
+  transform: scale(0.95);
+}
 
 /* ---------- Slide-out Left Info Tab & Drawer ---------- */
 .info-tab-handle {

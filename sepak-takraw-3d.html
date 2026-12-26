@@ -79,6 +79,7 @@
 
       <button id="btn-switch-role" class="panel hud-btn">Role</button>
       <button id="btn-camera" class="panel hud-btn">Cam</button>
+      <button id="btn-pause" class="panel hud-btn hud-btn-pause">Pause</button>
       <button id="btn-reset" class="panel hud-btn hud-btn-danger">Reset</button>
     </div>
   </div>
@@ -114,6 +115,7 @@
         <div><kbd class="kbd-gold">E / SHIFT</kbd> LIPAT! (100%)</div>
         <div><kbd>TAB / C</kbd> Tukar Posisi</div>
         <div><kbd>V</kbd> Tukar Kamera</div>
+        <div><kbd>P</kbd> Pause / Adjust Court</div>
       </div>
     </div>
 
@@ -138,7 +140,7 @@
   </div>
 
   <!-- Bottom Touch & Action Controls -->
-  <div class="hud-bottom">
+  <div id="hud-bottom" class="hud-bottom">
     <!-- Virtual Joystick (bottom-left on mobile/touch) -->
     <div id="joystick" class="joystick" aria-label="Movement Joystick">
       <div class="joystick-cross"></div>
@@ -152,6 +154,19 @@
         <button id="btn-jump-mobile" class="btn-jump-mobile">LOMPAT</button>
         <button id="btn-kick-mobile" class="btn-kick-mobile">SEPAK</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Pause / Adjust Court Camera Bar (shown only when paused) -->
+  <div id="pause-bar" class="panel pause-bar hidden">
+    <div class="pause-info">
+      <span class="pause-title">PAUSED • ADJUST COURT</span>
+      <span id="cam-readout" class="pause-readout">Pusing 57° • Tilt 26° • Jarak 14.0</span>
+      <span class="pause-tip">1 jari: Pusing 360° • 2 jari: Zoom & Alih</span>
+    </div>
+    <div class="pause-actions">
+      <button id="btn-cam-reset" class="panel hud-btn">Reset View</button>
+      <button id="btn-resume" class="btn-resume">Sambung</button>
     </div>
   </div>
 
@@ -303,11 +318,17 @@
       diffButtons: document.querySelectorAll('.diff-btn'),
       btnSwitchRole: document.getElementById('btn-switch-role'),
       btnCamera: document.getElementById('btn-camera'),
+      btnPause: document.getElementById('btn-pause'),
       btnReset: document.getElementById('btn-reset'),
       btnPlay: document.getElementById('btn-play'),
       btnInfoTab: document.getElementById('btn-info-tab'),
       btnInfoClose: document.getElementById('btn-info-close'),
       infoDrawer: document.getElementById('info-drawer'),
+      hudBottom: document.getElementById('hud-bottom'),
+      pauseBar: document.getElementById('pause-bar'),
+      camReadout: document.getElementById('cam-readout'),
+      btnCamReset: document.getElementById('btn-cam-reset'),
+      btnResume: document.getElementById('btn-resume'),
       btnJumpMobile: document.getElementById('btn-jump-mobile'),
       btnKickMobile: document.getElementById('btn-kick-mobile'),
       btnSpecial: document.getElementById('btn-special'),
@@ -719,6 +740,7 @@
       servingTeam: 'blue',
       controlledRole: 'striker',
       cameraMode: lastIsPortrait ? 'behind' : 'broadcast', // auto Behind on portrait phones
+      paused: false,
       difficulty: 'medium',
       stateTimer: 0,
       shotId: 0,
@@ -793,12 +815,17 @@
         e.preventDefault();
       }
       keys[e.code] = true;
+      if (e.code === 'KeyP' && !e.repeat) togglePause();
+      if (e.code === 'KeyV' && !e.repeat) toggleCamera();
+      if (e.code === 'Escape') {
+        if (ui.infoDrawer.classList.contains('open')) setInfoDrawer(false);
+        else if (game.paused) setPaused(false);
+      }
+      if (game.paused) return;
       if (e.code === 'Space' && !e.repeat) triggerUserJump();
       if (e.code === 'KeyF' && !e.repeat) triggerUserAction();
       if ((e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) triggerSpecialLipat();
       if ((e.code === 'Tab' || e.code === 'KeyC') && !e.repeat) cycleControlledRole();
-      if (e.code === 'KeyV' && !e.repeat) toggleCamera();
-      if (e.code === 'Escape') setInfoDrawer(false);
     });
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
@@ -808,10 +835,13 @@
       ui.btnInfoTab.textContent = open ? 'Info ◂' : 'Info ▸';
     }
 
-    ui.btnPlay.addEventListener('click', (e) => { e.currentTarget.blur(); setInfoDrawer(false); startGame(); });
-    ui.btnReset.addEventListener('click', (e) => { e.currentTarget.blur(); resetMatch(); });
+    ui.btnPlay.addEventListener('click', (e) => { e.currentTarget.blur(); setInfoDrawer(false); setPaused(false); startGame(); });
+    ui.btnReset.addEventListener('click', (e) => { e.currentTarget.blur(); setPaused(false); resetMatch(); });
     ui.btnSwitchRole.addEventListener('click', (e) => { e.currentTarget.blur(); cycleControlledRole(); });
     ui.btnCamera.addEventListener('click', (e) => { e.currentTarget.blur(); toggleCamera(); });
+    ui.btnPause.addEventListener('click', (e) => { e.currentTarget.blur(); togglePause(); });
+    ui.btnResume.addEventListener('click', (e) => { e.currentTarget.blur(); setPaused(false); });
+    ui.btnCamReset.addEventListener('click', (e) => { e.currentTarget.blur(); resetCustomCamera(); });
     ui.btnInfoTab.addEventListener('click', (e) => { e.currentTarget.blur(); setInfoDrawer(!ui.infoDrawer.classList.contains('open')); });
     ui.btnInfoClose.addEventListener('click', (e) => { e.currentTarget.blur(); setInfoDrawer(false); });
     ui.btnJumpMobile.addEventListener('click', (e) => { e.currentTarget.blur(); triggerUserJump(); });
@@ -964,42 +994,271 @@
       updateHUD();
     }
 
-    function toggleCamera() {
-      game.cameraMode = game.cameraMode === 'broadcast' ? 'behind' : 'broadcast';
-      updateHUD();
-      updateCamera(1);
-    }
+    // =========================================================================
+    // 7B. PAUSE & ADJUSTABLE COURT CAMERA (360° Rotate, 2-Finger Pinch & Pan)
+    // =========================================================================
+    const CAM_STORAGE_KEY = 'takraw_cam_v1';
+    const orientKey = () => isPortraitViewport() ? 'portrait' : 'landscape';
 
-    function updateCamera(lerpFactor = 0.08) {
+    function getPresetCameraState() {
       const aspect = window.innerWidth / Math.max(1, window.innerHeight);
       const isPortrait = aspect < 0.95;
       const isShortPhone = window.innerHeight <= 520;
 
       if (game.cameraMode === 'broadcast') {
-        // Pull camera slightly further back on narrow or short phone screens so whole court fits
+        // Closer framing on phone landscape so the court fills the screen nicely
         const scale = isPortrait
-          ? THREE.MathUtils.clamp(1.25 / aspect, 1.35, 2.35)
-          : (isShortPhone ? 1.18 : 1.0);
-        _camTargetPos.set(10.5 * scale, 6.2 * scale, 6.8 * scale);
-        _camLookAt.set(0, isPortrait ? -1.4 : (isShortPhone ? 0.5 : 0.9), 0);
-      } else {
-        if (isPortrait) {
-          // Behind-team view zoomed out & lifted slightly upward so whole court fits above touch buttons
-          const distZ = THREE.MathUtils.clamp(9.6 / aspect, 15.0, 22.8);
-          const heightY = distZ * 0.50;
-          _camTargetPos.set(0, heightY, distZ);
-          _camLookAt.set(0, -1.65, 0.25);
-        } else if (isShortPhone) {
-          _camTargetPos.set(0, 6.8, 13.8);
-          _camLookAt.set(0, 0.4, -0.4);
-        } else {
-          _camTargetPos.set(0, 5.8, 12.2);
-          _camLookAt.set(0, 0.85, -0.6);
-        }
+          ? THREE.MathUtils.clamp(1.18 / aspect, 1.3, 2.25)
+          : (isShortPhone ? 0.86 : 0.96);
+        const px = 10.5 * scale;
+        const py = 6.2 * scale;
+        const pz = 6.8 * scale;
+        const ty = isPortrait ? -1.2 : (isShortPhone ? 0.65 : 0.9);
+        const dx = px;
+        const dy = py - ty;
+        const dz = pz;
+        const dist = Math.hypot(dx, dy, dz);
+        return {
+          yawDeg: ((THREE.MathUtils.radToDeg(Math.atan2(dx, dz)) % 360) + 360) % 360,
+          pitchDeg: THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(Math.asin(dy / dist)), 10, 82),
+          dist,
+          targetX: 0,
+          targetY: ty,
+          targetZ: 0
+        };
       }
+
+      if (isPortrait) {
+        const distZ = THREE.MathUtils.clamp(8.8 / aspect, 14.2, 21.5);
+        const py = distZ * 0.48;
+        const ty = -1.45;
+        const tz = 0.2;
+        const dy = py - ty;
+        const dz = distZ - tz;
+        const dist = Math.hypot(dy, dz);
+        return {
+          yawDeg: 0,
+          pitchDeg: THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(Math.asin(dy / dist)), 10, 82),
+          dist,
+          targetX: 0,
+          targetY: ty,
+          targetZ: tz
+        };
+      }
+
+      const py = isShortPhone ? 5.2 : 5.8;
+      const pz = isShortPhone ? 10.6 : 12.2;
+      const ty = isShortPhone ? 0.55 : 0.85;
+      const tz = isShortPhone ? -0.5 : -0.6;
+      const dy = py - ty;
+      const dz = pz - tz;
+      const dist = Math.hypot(dy, dz);
+      return {
+        yawDeg: 0,
+        pitchDeg: THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(Math.asin(dy / dist)), 10, 82),
+        dist,
+        targetX: 0,
+        targetY: ty,
+        targetZ: tz
+      };
+    }
+
+    let customCamMap = {};
+    try {
+      customCamMap = JSON.parse(localStorage.getItem(CAM_STORAGE_KEY) || '{}') || {};
+    } catch {
+      customCamMap = {};
+    }
+    let activeCamState = customCamMap[orientKey()] ? { ...customCamMap[orientKey()] } : null;
+
+    function saveCustomCam() {
+      if (!activeCamState) return;
+      customCamMap[orientKey()] = { ...activeCamState };
+      try {
+        localStorage.setItem(CAM_STORAGE_KEY, JSON.stringify(customCamMap));
+      } catch {
+        // Ignore storage errors (private mode / quota)
+      }
+    }
+
+    function updateCamReadout() {
+      const s = activeCamState || getPresetCameraState();
+      const yaw = Math.round(((s.yawDeg % 360) + 360) % 360);
+      const pitch = Math.round(s.pitchDeg);
+      ui.camReadout.textContent = `Pusing ${yaw}° • Tilt ${pitch}° • Jarak ${s.dist.toFixed(1)}`;
+    }
+
+    function ensureCustomCam() {
+      if (!activeCamState) {
+        activeCamState = getPresetCameraState();
+      }
+      return activeCamState;
+    }
+
+    function resetCustomCamera() {
+      activeCamState = null;
+      delete customCamMap[orientKey()];
+      try {
+        localStorage.setItem(CAM_STORAGE_KEY, JSON.stringify(customCamMap));
+      } catch {}
+      updateCamera(1);
+      updateCamReadout();
+    }
+
+    function setPaused(paused) {
+      if (game.state === 'menu' && paused) return;
+      game.paused = paused;
+      ui.btnPause.textContent = paused ? 'Main' : 'Pause';
+      ui.btnPause.classList.toggle('active', paused);
+      ui.pauseBar.classList.toggle('hidden', !paused);
+      ui.hudBottom.classList.toggle('hidden', paused);
+      if (paused) {
+        setInfoDrawer(false);
+        resetJoystick();
+        keys['KeyW'] = keys['KeyA'] = keys['KeyS'] = keys['KeyD'] = false;
+        keys['ArrowUp'] = keys['ArrowDown'] = keys['ArrowLeft'] = keys['ArrowRight'] = false;
+        ensureCustomCam();
+        updateCamReadout();
+      }
+    }
+
+    function togglePause() {
+      if (game.state === 'menu' || game.state === 'match_over') return;
+      setPaused(!game.paused);
+    }
+
+    function toggleCamera() {
+      game.cameraMode = game.cameraMode === 'broadcast' ? 'behind' : 'broadcast';
+      activeCamState = null;
+      delete customCamMap[orientKey()];
+      try {
+        localStorage.setItem(CAM_STORAGE_KEY, JSON.stringify(customCamMap));
+      } catch {}
+      updateHUD();
+      updateCamera(1);
+      updateCamReadout();
+    }
+
+    function updateCamera(lerpFactor = 0.08) {
+      const s = activeCamState || getPresetCameraState();
+      const yaw = THREE.MathUtils.degToRad(s.yawDeg);
+      const pitch = THREE.MathUtils.degToRad(s.pitchDeg);
+      const cosP = Math.cos(pitch);
+      _camTargetPos.set(
+        s.targetX + s.dist * cosP * Math.sin(yaw),
+        s.targetY + s.dist * Math.sin(pitch),
+        s.targetZ + s.dist * cosP * Math.cos(yaw)
+      );
+      _camLookAt.set(s.targetX, s.targetY, s.targetZ);
       camera.position.lerp(_camTargetPos, lerpFactor);
       camera.lookAt(_camLookAt);
     }
+
+    // Touch / Mouse gestures while Paused (1 finger: rotate 360°, 2 fingers: pinch zoom & pan)
+    const camPointers = new Map();
+    let prevPinchDist = null;
+    let prevMid = null;
+    let lastSingle = null;
+    const _camRight = new THREE.Vector3();
+    const _camUp = new THREE.Vector3();
+
+    function getPointerPairInfo() {
+      const pts = Array.from(camPointers.values());
+      const dx = pts[1].x - pts[0].x;
+      const dy = pts[1].y - pts[0].y;
+      return {
+        dist: Math.hypot(dx, dy),
+        midX: (pts[0].x + pts[1].x) * 0.5,
+        midY: (pts[0].y + pts[1].y) * 0.5
+      };
+    }
+
+    function panCameraScreen(dxPx, dyPx) {
+      const s = ensureCustomCam();
+      const panScale = s.dist * 0.0018;
+      // Derive camera right & up vectors from current orientation
+      _camRight.set(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+      _camUp.set(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
+      s.targetX = THREE.MathUtils.clamp(s.targetX - _camRight.x * dxPx * panScale + _camUp.x * dyPx * panScale, -6, 6);
+      s.targetY = THREE.MathUtils.clamp(s.targetY - _camRight.y * dxPx * panScale + _camUp.y * dyPx * panScale, -3.5, 4.5);
+      s.targetZ = THREE.MathUtils.clamp(s.targetZ - _camRight.z * dxPx * panScale + _camUp.z * dyPx * panScale, -7, 7);
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (!game.paused) return;
+      e.preventDefault();
+      renderer.domElement.setPointerCapture(e.pointerId);
+      camPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (camPointers.size === 1) {
+        lastSingle = { x: e.clientX, y: e.clientY };
+        prevPinchDist = null;
+        prevMid = null;
+      } else if (camPointers.size === 2) {
+        const pair = getPointerPairInfo();
+        prevPinchDist = pair.dist;
+        prevMid = { x: pair.midX, y: pair.midY };
+        lastSingle = null;
+      }
+    });
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (!game.paused || !camPointers.has(e.pointerId)) return;
+      e.preventDefault();
+      camPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const s = ensureCustomCam();
+
+      if (camPointers.size === 1 && lastSingle) {
+        const dx = e.clientX - lastSingle.x;
+        const dy = e.clientY - lastSingle.y;
+        lastSingle = { x: e.clientX, y: e.clientY };
+        s.yawDeg = ((s.yawDeg - dx * 0.42) % 360 + 360) % 360;
+        s.pitchDeg = THREE.MathUtils.clamp(s.pitchDeg + dy * 0.30, 10, 82);
+        updateCamera(1);
+        updateCamReadout();
+        saveCustomCam();
+      } else if (camPointers.size >= 2) {
+        const pair = getPointerPairInfo();
+        if (prevPinchDist !== null && prevPinchDist > 10) {
+          const zoomFactor = prevPinchDist / Math.max(10, pair.dist);
+          s.dist = THREE.MathUtils.clamp(s.dist * zoomFactor, 5.5, 32.0);
+        }
+        if (prevMid) {
+          panCameraScreen(pair.midX - prevMid.x, pair.midY - prevMid.y);
+        }
+        prevPinchDist = pair.dist;
+        prevMid = { x: pair.midX, y: pair.midY };
+        updateCamera(1);
+        updateCamReadout();
+        saveCustomCam();
+      }
+    });
+
+    const endCamPointer = (e) => {
+      camPointers.delete(e.pointerId);
+      if (camPointers.size === 1) {
+        const only = camPointers.values().next().value;
+        lastSingle = { x: only.x, y: only.y };
+        prevPinchDist = null;
+        prevMid = null;
+      } else if (camPointers.size === 0) {
+        lastSingle = null;
+        prevPinchDist = null;
+        prevMid = null;
+      }
+    };
+    renderer.domElement.addEventListener('pointerup', endCamPointer);
+    renderer.domElement.addEventListener('pointercancel', endCamPointer);
+
+    // Mouse wheel zoom on desktop while paused
+    renderer.domElement.addEventListener('wheel', (e) => {
+      if (!game.paused) return;
+      e.preventDefault();
+      const s = ensureCustomCam();
+      s.dist = THREE.MathUtils.clamp(s.dist + e.deltaY * 0.015, 5.5, 32.0);
+      updateCamera(1);
+      updateCamReadout();
+      saveCustomCam();
+    }, { passive: false });
 
     // =========================================================================
     // 8. MATCH FLOW & RESET
@@ -1860,7 +2119,11 @@
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
 
-      updateCamera(0.08);
+      updateCamera(game.paused ? 0.25 : 0.08);
+      if (game.paused) {
+        renderer.render(scene, camera);
+        return;
+      }
       if (game.hitstopTimer > 0) {
         game.hitstopTimer = Math.max(0, game.hitstopTimer - dt);
         renderer.render(scene, camera);
@@ -2000,11 +2263,13 @@
       if (portraitNow !== lastIsPortrait) {
         lastIsPortrait = portraitNow;
         game.cameraMode = portraitNow ? 'behind' : 'broadcast';
+        activeCamState = customCamMap[orientKey()] ? { ...customCamMap[orientKey()] } : null;
       }
       camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
       updateCamera(1);
+      updateCamReadout();
       updateHUD();
     });
 

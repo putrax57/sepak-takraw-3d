@@ -232,6 +232,15 @@
           ATTACK_GAIN: 15,
           BLOCK_GAIN: 35,
           HITSTOP_DURATION: 0.06
+        },
+        // Split Landing Marker: yellow = ball floor spot, cyan/green = player stand assist spot
+        ASSIST: {
+          ENABLED: true,
+          TARGET_Y: 0.65,        // Ketinggian sepakan ideal (kaki/betis/lutut: 0.55 - 0.80m)
+          OFFSET_BACK_Z: 0.38,   // Anjak belakang (+Z) supaya bola jatuh tepat depan kaki (cuba 0.25 - 0.55m)
+          OFFSET_X: 0.0,         // Anjak sisi (X) jika perlu
+          RING_RADIUS: 0.34,     // Jejari bulatan berdiri pemain
+          SNAP_HINT_DIST: 0.45   // Bila jarak pemain <= nilai ini, bulatan bertukar HIJAU ("Ready!")
         }
       };
 
@@ -245,6 +254,20 @@
           tekong: { x: 0, y: 0, z: -4.25 },
           feeder: { x: 1.55, y: 0, z: -2.35 },
           striker: { x: -1.45, y: 0, z: -1.85 }
+        }
+      };
+
+      // Official ISTAF serve starting positions: Tekong in service circle, Feeder & Striker inside net-corner quarter circles (r = 0.90m)
+      const SERVE_POS = {
+        blue: {
+          tekong: { x: 0, y: 0, z: 4.25 },
+          feeder: { x: -2.69, y: 0, z: 0.42 },
+          striker: { x: 2.69, y: 0, z: 0.42 }
+        },
+        red: {
+          tekong: { x: 0, y: 0, z: -4.25 },
+          feeder: { x: 2.69, y: 0, z: -0.42 },
+          striker: { x: -2.69, y: 0, z: -0.42 }
         }
       };
 
@@ -662,11 +685,15 @@
           ? 'lipat-ready bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold px-4 py-2.5 sm:py-2 rounded-2xl shadow-xl text-xs sm:text-sm cursor-pointer transition border border-yellow-200'
           : 'bg-slate-700/80 text-slate-300 font-bold px-4 py-2.5 sm:py-2 rounded-2xl shadow-xl text-xs sm:text-sm cursor-pointer transition border border-white/15';
 
-        const showServeHint =
-          (game.state === 'serve_wait' || game.state === 'serve_toss') &&
-          game.servingTeam === 'blue' &&
-          game.controlledRole === 'tekong';
-        ui.serveHint.classList.toggle('hidden', !showServeHint);
+        const isBlueServe = game.servingTeam === 'blue';
+        const showFeederThrowHint = isBlueServe && game.state === 'serve_wait' && game.controlledRole === 'feeder';
+        const showTekongServeHint = isBlueServe && (game.state === 'serve_wait' || game.state === 'serve_toss') && game.controlledRole === 'tekong';
+        if (showFeederThrowHint) {
+          ui.serveHint.textContent = 'Tekan SPACE untuk Baling (W=Tinggi / S=Rendah)';
+        } else if (showTekongServeHint) {
+          ui.serveHint.textContent = 'Tekan SPACE untuk Servis!';
+        }
+        ui.serveHint.classList.toggle('hidden', !(showFeederThrowHint || showTekongServeHint));
         ui.antiDropBadge.classList.toggle('hidden', !game.redAntiDropActive);
       }
 
@@ -701,8 +728,9 @@
       // =======================================================================
       function resetPositionsForServe() {
         players.forEach((p) => {
-          p.pos.x = p.homePos.x;
-          p.pos.z = p.homePos.z;
+          const sp = (p.team === game.servingTeam) ? SERVE_POS[p.team][p.role] : p.homePos;
+          p.pos.x = sp.x;
+          p.pos.z = sp.z;
           p.jumpY = 0;
           p.vy = 0;
           p.kickAnim = 0;
@@ -973,10 +1001,32 @@
         }
       }
 
+      // Toss serve ball slightly IN FRONT of Tekong's service circle so Tekong stays planted
+      function tossServeBall(heightMode = 'normal') {
+        const tekong = getPlayer(game.servingTeam, 'tekong');
+        const forwardDir = game.servingTeam === 'blue' ? -1 : 1; // Blue faces -Z, Red faces +Z
+        const targetZ = tekong.pos.z + forwardDir * CONFIG.ASSIST.OFFSET_BACK_Z;
+        const targetY = heightMode === 'high' ? 1.42 : (heightMode === 'low' ? 1.00 : 1.24);
+        const flightTime = heightMode === 'high' ? 0.98 : (heightMode === 'low' ? 0.70 : 0.82);
+
+        computeArcVelocity(ball.pos, { x: tekong.pos.x, y: targetY, z: targetZ }, flightTime, ball.vel);
+        game.state = 'serve_toss';
+        if (heightMode === 'high') showBanner('LAMBUNG TINGGI!', 0.65);
+        else if (heightMode === 'low') showBanner('LAMBUNG RENDAH!', 0.65);
+        updateHUD();
+      }
+
       function triggerUserAction() {
         if (game.state === 'menu' || game.state === 'match_over') return;
         const user = getPlayer('blue', game.controlledRole);
         const hb = CONFIG.HITBOX;
+
+        // Manual Feeder throw when user controls Feeder during Blue serve
+        if (game.state === 'serve_wait' && game.servingTeam === 'blue' && game.controlledRole === 'feeder') {
+          const mode = (keys['KeyW'] || keys['ArrowUp']) ? 'high' : ((keys['KeyS'] || keys['ArrowDown']) ? 'low' : 'normal');
+          tossServeBall(mode);
+          return;
+        }
 
         if (game.state === 'serve_toss' && game.servingTeam === 'blue' && game.controlledRole === 'tekong') {
           const dist = Math.hypot(ball.pos.x - user.pos.x, ball.pos.y - (user.jumpY + 1.0), ball.pos.z - user.pos.z);
@@ -1047,6 +1097,10 @@
       // 8. BOT AI (isActiveChaser + Anti-Drop)
       // =======================================================================
       function getAdjustedHomePos(p) {
+        if ((game.state === 'serve_wait' || game.state === 'serve_toss') && p.team === game.servingTeam) {
+          const sp = SERVE_POS[p.team][p.role];
+          return { x: sp.x, z: sp.z };
+        }
         let x = p.homePos.x;
         let z = p.homePos.z;
         if (p.team === 'red' && game.redAntiDropActive) {
@@ -1233,11 +1287,49 @@
         const userP = getPlayer('blue', game.controlledRole);
         drawRing3D(userP.pos.x, 0.02, userP.pos.z, 0.42, 0, Math.PI * 2, '#facc15', 3.2, 24);
 
-        // Ball shadow & landing ring
+        // Ball shadow & split landing markers
         drawEllipseGround(ball.pos.x, ball.pos.z, Math.max(0.08, 0.14 - ball.pos.y * 0.015), 'rgba(15, 23, 42, 0.38)');
-        if (game.state === 'rally' || game.state === 'serve_toss') {
-          const r = clamp(0.18 + ball.pos.y * 0.04, 0.16, 0.34);
-          drawRing3D(game.predictedFloor.x, 0.02, game.predictedFloor.z, r, 0, Math.PI * 2, '#fef08a', 2.6, 20);
+        const showMarkers = game.state === 'rally' || game.state === 'serve_toss';
+        if (showMarkers) {
+          // 1) Floor landing ring (YELLOW = exact spot ball hits floor)
+          const rFloor = clamp(0.16 + ball.pos.y * 0.03, 0.14, 0.24);
+          drawRing3D(game.predictedFloor.x, 0.02, game.predictedFloor.z, rFloor, 0, Math.PI * 2, '#fef08a', 2.4, 20);
+
+          // 2) Player stand assist ring (CYAN -> GREEN when standing inside; ONLY on player's side z >= -0.05)
+          const speedSq = ball.vel.x * ball.vel.x + ball.vel.y * ball.vel.y + ball.vel.z * ball.vel.z;
+          if (CONFIG.ASSIST.ENABLED && game.predictedKick.z >= -0.05 && speedSq > 0.04) {
+            const ax = clamp(game.predictedKick.x + CONFIG.ASSIST.OFFSET_X, -CONFIG.HALF_W - 0.3, CONFIG.HALF_W + 0.3);
+            const az = clamp(game.predictedKick.z + CONFIG.ASSIST.OFFSET_BACK_Z, 0.36, CONFIG.HALF_L + 0.55);
+            const distToAssist = Math.hypot(userP.pos.x - ax, userP.pos.z - az);
+            const inPosition = distToAssist <= CONFIG.ASSIST.SNAP_HINT_DIST;
+            const ringColor = inPosition ? '#4ade80' : '#38bdf8';
+
+            // Connector line between yellow floor spot and player stand spot
+            drawLine3D(game.predictedFloor.x, 0.018, game.predictedFloor.z, ax, 0.018, az, 'rgba(125, 211, 252, 0.72)', 1.8);
+
+            // Base assist stand circle
+            drawRing3D(ax, 0.024, az, CONFIG.ASSIST.RING_RADIUS, 0, Math.PI * 2, ringColor, inPosition ? 3.4 : 2.6, 24);
+
+            // Shrinking timing ring as ball approaches ideal kick height (TARGET_Y)
+            const tKick = game.predictedKick.timeToLand;
+            if (tKick > 0 && tKick <= 0.75) {
+              const rTiming = CONFIG.ASSIST.RING_RADIUS * (1.0 + (tKick / 0.75) * 0.9);
+              drawRing3D(ax, 0.026, az, rTiming, 0, Math.PI * 2, inPosition ? 'rgba(74, 222, 128, 0.85)' : 'rgba(56, 189, 248, 0.6)', 2.0, 24);
+            }
+
+            // Tiny "SIAP!" label right beside the green ring when player is in position
+            if (inPosition && tKick > 0 && tKick <= 0.85) {
+              const ap = project(ax, 0.05, az + CONFIG.ASSIST.RING_RADIUS + 0.16);
+              if (ap) {
+                ctx.save();
+                ctx.font = 'bold 11px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#4ade80';
+                ctx.fillText('READY', ap.x, ap.y);
+                ctx.restore();
+              }
+            }
+          }
         }
       }
 
@@ -1303,10 +1395,10 @@
           const snap = Math.sin(phase * Math.PI);
 
           if (p.actionType === 'roll_spike') {
-            // LIPAT GULUNG: full 360° backflip + twist + snapping leg whip!
-            pitch = -phase * Math.PI * 2;
-            yaw = snap * 0.35;
-            roll = snap * 0.22;
+            // LIPAT GULUNG: full 360° flip reversed + twist + snapping leg whip!
+            pitch = phase * Math.PI * 2;
+            yaw = -snap * 0.35;
+            roll = -snap * 0.22;
             rHip = 1.25 + snap * 0.60;
             rKnee = phase < 0.30
               ? lerp(0.25, 1.15, phase / 0.30)
@@ -1479,6 +1571,73 @@
         ctx.stroke();
       }
 
+      // Dashed predicted ball trajectory arc (ONLY on Blue player's side: z >= 0)
+      function renderPlayerTrajectoryArc() {
+        const showTraj = (game.state === 'rally' || game.state === 'serve_toss');
+        if (!showTraj) return;
+        const speedSq = ball.vel.x * ball.vel.x + ball.vel.y * ball.vel.y + ball.vel.z * ball.vel.z;
+        if (speedSq < 0.04) return;
+
+        const dtStep = 0.045;
+        let px = ball.pos.x, py = ball.pos.y, pz = ball.pos.z;
+        let vx = ball.vel.x, vy = ball.vel.y, vz = ball.vel.z;
+        let drawToggle = 0;
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.88)';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+
+        for (let step = 0; step < 60; step++) {
+          const nx = px + vx * dtStep;
+          const nvy = vy + CONFIG.GRAVITY * dtStep;
+          const ny = py + vy * dtStep + 0.5 * CONFIG.GRAVITY * dtStep * dtStep;
+          const nz = pz + vz * dtStep;
+
+          let x0 = px, y0 = py, z0 = pz;
+          let x1 = nx, y1 = ny, z1 = nz;
+          let stopAtFloor = false;
+
+          if (ny <= CONFIG.BALL_RADIUS && py > CONFIG.BALL_RADIUS) {
+            const frac = clamp((py - CONFIG.BALL_RADIUS) / (py - ny), 0, 1);
+            x1 = px + (nx - px) * frac;
+            y1 = CONFIG.BALL_RADIUS;
+            z1 = pz + (nz - pz) * frac;
+            stopAtFloor = true;
+          }
+
+          if (z0 >= 0 || z1 >= 0) {
+            if (z0 < 0 && z1 >= 0) {
+              const frac = -z0 / (z1 - z0 || 1e-6);
+              x0 = x0 + (x1 - x0) * frac;
+              y0 = y0 + (y1 - y0) * frac;
+              z0 = 0;
+            } else if (z0 >= 0 && z1 < 0) {
+              const frac = -z0 / (z1 - z0 || 1e-6);
+              x1 = x0 + (x1 - x0) * frac;
+              y1 = y0 + (y1 - y0) * frac;
+              z1 = 0;
+            }
+            if (drawToggle % 2 === 0) {
+              const p0 = project(x0, Math.max(CONFIG.BALL_RADIUS, y0), z0);
+              const p1 = project(x1, Math.max(CONFIG.BALL_RADIUS, y1), z1);
+              if (p0 && p1) {
+                ctx.beginPath();
+                ctx.moveTo(p0.x, p0.y);
+                ctx.lineTo(p1.x, p1.y);
+                ctx.stroke();
+              }
+            }
+            drawToggle++;
+          }
+
+          if (stopAtFloor || ny <= CONFIG.BALL_RADIUS) break;
+          px = nx; py = ny; pz = nz;
+          vy = nvy;
+        }
+        ctx.restore();
+      }
+
       function renderScene() {
         renderCourt();
 
@@ -1497,6 +1656,9 @@
 
         drawList.sort((a, b) => b.z - a.z);
         for (let i = 0; i < drawList.length; i++) drawList[i].draw();
+
+        // Overlay trajectory arc on player's side so depth/landing is crystal clear
+        renderPlayerTrajectoryArc();
       }
 
       // =======================================================================
@@ -1504,12 +1666,17 @@
       // =======================================================================
       function stepBallAndRules(dt) {
         if (game.state === 'serve_wait') {
-          game.stateTimer -= dt;
-          if (game.stateTimer <= 0) {
-            const tekong = getPlayer(game.servingTeam, 'tekong');
-            computeArcVelocity(ball.pos, { x: tekong.pos.x, y: 1.38, z: tekong.pos.z }, 0.72, ball.vel);
-            game.state = 'serve_toss';
-            updateHUD();
+          const feeder = getPlayer(game.servingTeam, 'feeder');
+          ball.pos.x = feeder.pos.x;
+          ball.pos.y = 1.15;
+          ball.pos.z = feeder.pos.z;
+
+          const waitManualFeeder = (game.servingTeam === 'blue' && game.controlledRole === 'feeder');
+          if (!waitManualFeeder) {
+            game.stateTimer -= dt;
+            if (game.stateTimer <= 0) {
+              tossServeBall('normal');
+            }
           }
         } else if (game.state === 'serve_toss') {
           ball.vel.y += CONFIG.GRAVITY * dt;
@@ -1581,7 +1748,7 @@
         }
         stepBallAndRules(dt);
 
-        game.predictedKick = predictBallLanding(ball.pos, ball.vel, CONFIG.GRAVITY, 0.62);
+        game.predictedKick = predictBallLanding(ball.pos, ball.vel, CONFIG.GRAVITY, CONFIG.ASSIST.TARGET_Y);
         game.predictedFloor = predictBallLanding(ball.pos, ball.vel, CONFIG.GRAVITY, CONFIG.BALL_RADIUS);
 
         updateActiveChasers();

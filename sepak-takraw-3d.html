@@ -5,186 +5,132 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <title>3D Sepak Takraw — Arcade 3v3</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23fbbf24' stroke='%2392400e' stroke-width='3'/></svg>" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <style>
-    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-    body, html {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      font-family: 'Inter', sans-serif;
-      background: #0f172a;
-    }
-    #canvas-container {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-    }
-    .glass-panel {
-      background: rgba(15, 23, 42, 0.76);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-    }
-    @keyframes popFade {
-      0% { transform: translate(-50%, -40%) scale(0.85); opacity: 0; }
-      15% { transform: translate(-50%, -50%) scale(1.06); opacity: 1; }
-      80% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
-      100% { transform: translate(-50%, -60%) scale(0.95); opacity: 0; }
-    }
-    .banner-anim {
-      animation: popFade 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-    @keyframes lipatPulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.55); transform: scale(1); }
-      50% { box-shadow: 0 0 18px 4px rgba(250, 204, 21, 0.78); transform: scale(1.04); }
-    }
-    .lipat-ready {
-      animation: lipatPulse 1.1s ease-in-out infinite;
-    }
-  </style>
+  <link rel="stylesheet" href="./style.css" />
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+        "three": "./vendor/three.module.min.js"
       }
     }
   </script>
 </head>
-<body class="text-white">
+<body>
 
   <!-- 3D Viewport -->
   <div id="canvas-container"></div>
 
   <!-- Top HUD: Score, Difficulty, Active Role, Camera Toggle -->
-  <div class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+  <div class="hud-top">
     <!-- Scoreboard -->
-    <div class="glass-panel rounded-2xl px-4 py-2 flex items-center gap-3 sm:gap-4 shadow-xl pointer-events-auto">
-      <div class="flex items-center gap-2">
-        <span class="w-3 h-3 rounded-full bg-sky-400 inline-block"></span>
-        <span class="text-xs font-bold tracking-wider text-sky-200 uppercase">You</span>
-        <span id="score-blue" class="text-2xl font-extrabold tabular-nums">0</span>
+    <div class="panel scoreboard">
+      <div class="team-score">
+        <span class="dot dot-blue"></span>
+        <span class="team-label blue-text">You</span>
+        <span id="score-blue" class="score-num">0</span>
       </div>
-      <div class="text-slate-400 font-bold text-sm">-</div>
-      <div class="flex items-center gap-2">
-        <span id="score-red" class="text-2xl font-extrabold tabular-nums">0</span>
-        <span class="text-xs font-bold tracking-wider text-rose-300 uppercase">Bot</span>
-        <span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span>
+      <div class="dash">-</div>
+      <div class="team-score">
+        <span id="score-red" class="score-num">0</span>
+        <span class="team-label red-text">Bot</span>
+        <span class="dot dot-red"></span>
       </div>
-      <div class="h-6 w-px bg-white/15"></div>
-      <div class="flex flex-col leading-tight">
-        <span class="text-[10px] uppercase tracking-wider text-slate-300">Touch</span>
-        <span id="touch-counter" class="text-sm font-bold text-amber-300 tabular-nums">0 / 3</span>
+      <div class="divider"></div>
+      <div class="stat-box">
+        <span class="stat-label">Touch</span>
+        <span id="touch-counter" class="stat-value yellow-text">0 / 3</span>
       </div>
-      <div class="h-6 w-px bg-white/15"></div>
-      <div class="flex flex-col leading-tight">
-        <span class="text-[10px] uppercase tracking-wider text-slate-300">Serve</span>
-        <span id="serve-indicator" class="text-xs font-bold text-sky-300">BLUE</span>
+      <div class="divider"></div>
+      <div class="stat-box">
+        <span class="stat-label">Serve</span>
+        <span id="serve-indicator" class="stat-value blue-text">BLUE</span>
       </div>
-      <div class="h-6 w-px bg-white/15 hidden sm:block"></div>
+      <div class="divider desktop-only"></div>
       <!-- Arcade Special Power Meters -->
-      <div class="hidden sm:flex flex-col gap-1 min-w-[104px]">
-        <div class="flex items-center gap-1.5">
-          <span class="text-[9px] font-bold uppercase tracking-wider text-sky-300 w-7">PWR</span>
-          <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden border border-white/10">
-            <div id="power-bar-blue" class="h-full w-0 bg-gradient-to-r from-sky-400 to-amber-300 transition-all duration-150"></div>
+      <div class="power-group desktop-only">
+        <div class="power-row">
+          <span class="power-label blue-text">PWR</span>
+          <div class="power-track">
+            <div id="power-bar-blue" class="power-fill power-fill-blue"></div>
           </div>
-          <span id="power-text-blue" class="text-[9px] font-bold tabular-nums text-amber-300 w-7 text-right">0%</span>
+          <span id="power-text-blue" class="power-pct yellow-text">0%</span>
         </div>
-        <div class="flex items-center gap-1.5">
-          <span class="text-[9px] font-bold uppercase tracking-wider text-rose-300 w-7">BOT</span>
-          <div class="flex-1 h-1.5 bg-slate-800 rounded-full overflow-hidden border border-white/10">
-            <div id="power-bar-red" class="h-full w-0 bg-gradient-to-r from-rose-500 to-orange-400 transition-all duration-150"></div>
+        <div class="power-row">
+          <span class="power-label red-text">BOT</span>
+          <div class="power-track">
+            <div id="power-bar-red" class="power-fill power-fill-red"></div>
           </div>
-          <span id="power-text-red" class="text-[9px] font-bold tabular-nums text-rose-300 w-7 text-right">0%</span>
+          <span id="power-text-red" class="power-pct red-text">0%</span>
         </div>
       </div>
     </div>
 
     <!-- Right HUD Controls -->
-    <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
-      <!-- Active Role Badge -->
-      <div class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2 shadow-lg">
-        <span class="text-[10px] uppercase tracking-wider text-slate-300">Active Role</span>
-        <span id="active-role-badge" class="text-xs font-extrabold text-amber-300 uppercase">Striker</span>
+    <div class="hud-controls">
+      <div class="panel role-badge">
+        <span class="stat-label">Active Role</span>
+        <span id="active-role-badge" class="role-value">Striker</span>
       </div>
 
-      <!-- Difficulty Selector: Easy / Medium / Hard -->
-      <div class="glass-panel rounded-xl p-1 flex items-center gap-1 shadow-lg" role="group" aria-label="Bot Difficulty">
-        <button data-diff="easy" class="diff-btn px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-slate-300 hover:bg-white/10">
-          Easy
-        </button>
-        <button data-diff="medium" class="diff-btn px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer bg-amber-400 text-slate-950 shadow">
-          Medium
-        </button>
-        <button data-diff="hard" class="diff-btn px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-slate-300 hover:bg-white/10">
-          Hard
-        </button>
+      <div class="panel diff-group" role="group" aria-label="Bot Difficulty">
+        <button data-diff="easy" class="diff-btn">Easy</button>
+        <button data-diff="medium" class="diff-btn active">Medium</button>
+        <button data-diff="hard" class="diff-btn">Hard</button>
       </div>
 
-      <button id="btn-switch-role" class="glass-panel hover:bg-white/15 active:scale-95 transition rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer">
-        Role (Tab/C)
-      </button>
-      <button id="btn-camera" class="glass-panel hover:bg-white/15 active:scale-95 transition rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer">
-        Cam: Broadcast (V)
-      </button>
-      <button id="btn-reset" class="glass-panel hover:bg-rose-500/30 active:scale-95 transition rounded-xl px-3 py-1.5 text-xs font-semibold text-rose-200 cursor-pointer">
-        Reset
-      </button>
+      <button id="btn-switch-role" class="panel hud-btn">Role (Tab/C)</button>
+      <button id="btn-camera" class="panel hud-btn">Cam: Broadcast (V)</button>
+      <button id="btn-reset" class="panel hud-btn hud-btn-danger">Reset</button>
     </div>
   </div>
 
   <!-- Center Status Banner -->
-  <div id="status-banner" class="hidden fixed top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none text-center">
-    <div id="status-banner-text" class="px-6 py-2.5 rounded-2xl bg-slate-900/85 border border-white/20 text-2xl sm:text-3xl font-extrabold tracking-wide text-amber-300 shadow-2xl">
-      POINT!
-    </div>
+  <div id="status-banner" class="status-banner hidden">
+    <div id="status-banner-text" class="status-banner-text">POINT!</div>
   </div>
 
-  <!-- Bottom Control Legend & Mobile Action -->
-  <div class="fixed bottom-3 left-3 right-3 z-20 flex items-end justify-between gap-2 pointer-events-none">
-    <div class="glass-panel rounded-xl px-3 py-2 text-[11px] sm:text-xs text-slate-200 hidden sm:flex items-center gap-3">
-      <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-bold">WASD</kbd> Gerak</span>
-      <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-bold">SPACE</kbd> Auto (Sepak / Head / Block)</span>
-      <span><kbd class="px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-300 font-bold">E / SHIFT</kbd> LIPAT! (100%)</span>
-      <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-bold">TAB/C</kbd> Posisi</span>
-      <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-bold">V</kbd> Kamera</span>
+  <!-- Bottom Control Legend & Mobile Controls -->
+  <div class="hud-bottom">
+    <!-- Desktop Keyboard Legend -->
+    <div class="panel legend">
+      <span><kbd>WASD</kbd> Gerak</span>
+      <span><kbd>SPACE</kbd> Auto (Sepak / Head / Block)</span>
+      <span><kbd class="kbd-gold">E / SHIFT</kbd> LIPAT! (100%)</span>
+      <span><kbd>TAB/C</kbd> Posisi</span>
+      <span><kbd>V</kbd> Kamera</span>
     </div>
 
-    <div class="flex items-center gap-2 ml-auto pointer-events-auto">
-      <div id="anti-drop-badge" class="hidden glass-panel rounded-xl px-3 py-2 text-xs font-bold text-rose-300 border-rose-400/40">
+    <!-- Mobile Touch D-Pad (shown on small screens) -->
+    <div class="mobile-dpad" id="mobile-dpad">
+      <div></div>
+      <button data-key="KeyW" class="panel dpad-btn" aria-label="Up">▲</button>
+      <div></div>
+      <button data-key="KeyA" class="panel dpad-btn" aria-label="Left">◀</button>
+      <button data-key="KeyS" class="panel dpad-btn" aria-label="Down">▼</button>
+      <button data-key="KeyD" class="panel dpad-btn" aria-label="Right">▶</button>
+    </div>
+
+    <!-- Right Action Buttons -->
+    <div class="action-group">
+      <div id="anti-drop-badge" class="panel hint-badge hint-drop hidden">
         Bot: Guard Net (Anti-Drop)
       </div>
-      <div id="serve-hint" class="glass-panel rounded-xl px-3 py-2 text-xs font-semibold text-amber-300 hidden">
+      <div id="serve-hint" class="panel hint-badge yellow-text hidden">
         Tekan SPACE untuk Servis!
       </div>
-      <button id="btn-special" class="bg-slate-700/80 text-slate-400 font-extrabold px-4 py-2.5 sm:py-2 rounded-2xl shadow-xl text-xs sm:text-sm cursor-pointer transition border border-white/15">
-        LIPAT! (0%)
-      </button>
-      <button id="btn-kick-mobile" class="sm:hidden bg-sky-500 active:bg-sky-400 text-white font-extrabold px-5 py-3 rounded-2xl shadow-xl text-sm">
-        AKSI
-      </button>
+      <button id="btn-special" class="btn-special">LIPAT! (0%)</button>
+      <button id="btn-kick-mobile" class="btn-kick-mobile">AKSI</button>
     </div>
   </div>
 
   <!-- Start / Match Over Overlay -->
-  <div id="overlay-screen" class="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
-    <div class="glass-panel rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl">
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-bold uppercase tracking-wider mb-3">
-        Arcade 3v3 • Matchstick Prototype
-      </div>
-      <h1 id="overlay-title" class="text-3xl sm:text-4xl font-extrabold tracking-tight mb-2">
-        Sepak Takraw 3D
-      </h1>
-      <p id="overlay-subtitle" class="text-sm text-slate-300 mb-6 leading-relaxed">
-        Kawal pasukan Biru (<span class="text-amber-300 font-semibold">Striker</span>, <span class="text-amber-300 font-semibold">Feeder</span>, atau <span class="text-amber-300 font-semibold">Tekong</span>). Kawalan <span class="text-sky-300 font-semibold">WASD / Arrow</span> sentiasa selari dengan gelanggang. Tahan arah semasa <span class="text-amber-300 font-semibold">SPACE</span> untuk sasarkan spike atau drop shot!
+  <div id="overlay-screen" class="overlay">
+    <div class="panel overlay-card">
+      <div class="overlay-tag">Arcade 3v3 • Offline Ready</div>
+      <h1 id="overlay-title" class="overlay-title">Sepak Takraw 3D</h1>
+      <p id="overlay-subtitle" class="overlay-subtitle">
+        Kawal pasukan Biru (<span class="yellow-text">Striker</span>, <span class="yellow-text">Feeder</span>, atau <span class="yellow-text">Tekong</span>). Kawalan <span class="blue-text">WASD / Arrow / D-pad</span> sentiasa selari dengan gelanggang. Tahan arah semasa <span class="yellow-text">SPACE</span> untuk sasarkan spike atau drop shot!
       </p>
-      <button id="btn-play" class="bg-sky-500 hover:bg-sky-400 active:scale-95 transition text-white font-bold px-8 py-3 rounded-2xl shadow-lg cursor-pointer">
-        Mula Main
-      </button>
+      <button id="btn-play" class="btn-play">Mula Main</button>
     </div>
   </div>
 
@@ -231,6 +177,15 @@
         ATTACK_GAIN: 15,   // Normal Touch 3 attack
         BLOCK_GAIN: 35,    // Net body/leg block
         HITSTOP_DURATION: 0.06
+      },
+      // Split Landing Marker: yellow = ball floor spot, cyan/green = player stand assist spot
+      ASSIST: {
+        ENABLED: true,
+        TARGET_Y: 0.65,        // Ketinggian sepakan ideal (kaki/betis/lutut: 0.55 - 0.80m)
+        OFFSET_BACK_Z: 0.38,   // Anjak belakang (+Z) supaya bola jatuh tepat depan kaki (cuba 0.25 - 0.55m)
+        OFFSET_X: 0.0,         // Anjak sisi (X) jika perlu
+        RING_RADIUS: 0.34,     // Jejari bulatan berdiri pemain
+        SNAP_HINT_DIST: 0.45   // Bila jarak pemain <= nilai ini, bulatan bertukar HIJAU ("Ready!")
       }
     };
 
@@ -244,6 +199,20 @@
         tekong: new THREE.Vector3(0, 0, -4.25),
         feeder: new THREE.Vector3(1.55, 0, -2.35),
         striker: new THREE.Vector3(-1.45, 0, -1.85),
+      }
+    };
+
+    // Official ISTAF serve starting positions: Tekong in service circle, Feeder & Striker inside net-corner quarter circles (r = 0.90m)
+    const SERVE_POS = {
+      blue: {
+        tekong: new THREE.Vector3(0, 0, 4.25),
+        feeder: new THREE.Vector3(-2.69, 0, 0.42),
+        striker: new THREE.Vector3(2.69, 0, 0.42),
+      },
+      red: {
+        tekong: new THREE.Vector3(0, 0, -4.25),
+        feeder: new THREE.Vector3(2.69, 0, -0.42),
+        striker: new THREE.Vector3(-2.69, 0, -0.42),
       }
     };
 
@@ -314,7 +283,8 @@
       statusBanner: document.getElementById('status-banner'),
       statusBannerText: document.getElementById('status-banner-text'),
       serveHint: document.getElementById('serve-hint'),
-      antiDropBadge: document.getElementById('anti-drop-badge')
+      antiDropBadge: document.getElementById('anti-drop-badge'),
+      dpadButtons: document.querySelectorAll('.dpad-btn')
     };
 
     // =========================================================================
@@ -623,14 +593,47 @@
     ballGroup.add(seam1, seam2);
     scene.add(ballGroup);
 
-    // Ground landing ring (directly reflects ball landing / depth cue)
+    // Ground landing ring #1 (YELLOW = exact spot where ball hits the floor)
     const landingRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.16, 0.25, 24),
-      new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
+      new THREE.RingGeometry(0.14, 0.21, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide, transparent: true, opacity: 0.90 })
     );
     landingRing.rotation.x = -Math.PI / 2;
     landingRing.position.y = 0.016;
     scene.add(landingRing);
+
+    // Assist stand ring #2 (CYAN -> GREEN when player is inside = ideal spot to stand before kicking!)
+    const assistRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
+    const assistRing = new THREE.Mesh(
+      new THREE.RingGeometry(CONFIG.ASSIST.RING_RADIUS - 0.04, CONFIG.ASSIST.RING_RADIUS, 28),
+      assistRingMat
+    );
+    assistRing.rotation.x = -Math.PI / 2;
+    assistRing.position.y = 0.022;
+    assistRing.visible = false;
+    scene.add(assistRing);
+
+    // Shrinking timing ring inside assistRing so player only needs to time SPACE
+    const assistTimingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.65 });
+    const assistTimingRing = new THREE.Mesh(
+      new THREE.RingGeometry(CONFIG.ASSIST.RING_RADIUS - 0.025, CONFIG.ASSIST.RING_RADIUS + 0.005, 28),
+      assistTimingMat
+    );
+    assistTimingRing.rotation.x = -Math.PI / 2;
+    assistTimingRing.position.y = 0.024;
+    assistTimingRing.visible = false;
+    scene.add(assistTimingRing);
+
+    // Connector line between floor landing spot (yellow) and player stand assist spot (cyan/green)
+    const assistLinkPositions = new Float32Array(6);
+    const assistLinkGeo = new THREE.BufferGeometry();
+    assistLinkGeo.setAttribute('position', new THREE.BufferAttribute(assistLinkPositions, 3));
+    const assistLink = new THREE.Line(
+      assistLinkGeo,
+      new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.65, depthWrite: false })
+    );
+    assistLink.visible = false;
+    scene.add(assistLink);
 
     // Subtle ground shadow directly underneath ball X/Z for instant vertical height cues
     const ballShadow = new THREE.Mesh(
@@ -640,6 +643,19 @@
     ballShadow.rotation.x = -Math.PI / 2;
     ballShadow.position.y = 0.012;
     scene.add(ballShadow);
+
+    // Predicted ball trajectory arc (ONLY on player's side: z >= 0)
+    const TRAJ_MAX_SEGS = 48;
+    const trajPositions = new Float32Array(TRAJ_MAX_SEGS * 2 * 3);
+    const trajGeo = new THREE.BufferGeometry();
+    trajGeo.setAttribute('position', new THREE.BufferAttribute(trajPositions, 3));
+    trajGeo.setDrawRange(0, 0);
+    const trajectoryLine = new THREE.LineSegments(
+      trajGeo,
+      new THREE.LineBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85, depthWrite: false })
+    );
+    trajectoryLine.visible = false;
+    scene.add(trajectoryLine);
 
     // =========================================================================
     // 5. GAME STATE & ANTI-CHEESE TRACKING
@@ -748,6 +764,17 @@
     ui.btnKickMobile.addEventListener('click', (e) => { e.currentTarget.blur(); triggerUserAction(); });
     ui.btnSpecial.addEventListener('click', (e) => { e.currentTarget.blur(); triggerSpecialLipat(); });
 
+    // Mobile D-pad touch / pointer events (maps cleanly to WASD keys)
+    ui.dpadButtons.forEach((btn) => {
+      const code = btn.dataset.key;
+      const press = (e) => { e.preventDefault(); keys[code] = true; };
+      const release = () => { keys[code] = false; };
+      btn.addEventListener('pointerdown', press);
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointerleave', release);
+      btn.addEventListener('pointercancel', release);
+    });
+
     ui.diffButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         btn.blur();
@@ -757,10 +784,7 @@
           game.blueDropStreak = 0;
         }
         ui.diffButtons.forEach((b) => {
-          const active = b.dataset.diff === game.difficulty;
-          b.className = active
-            ? 'diff-btn px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer bg-amber-400 text-slate-950 shadow'
-            : 'diff-btn px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-slate-300 hover:bg-white/10';
+          b.classList.toggle('active', b.dataset.diff === game.difficulty);
         });
         updateHUD();
         showBanner(`BOT: ${game.difficulty.toUpperCase()}`, 0.9);
@@ -793,9 +817,8 @@
       ui.scoreRed.textContent = game.score.red;
       ui.touchCounter.textContent = `${ball.touches} / 3`;
       ui.serveIndicator.textContent = game.servingTeam.toUpperCase();
-      ui.serveIndicator.className = game.servingTeam === 'blue'
-        ? 'text-xs font-bold text-sky-300'
-        : 'text-xs font-bold text-rose-300';
+      ui.serveIndicator.classList.toggle('blue-text', game.servingTeam === 'blue');
+      ui.serveIndicator.classList.toggle('red-text', game.servingTeam !== 'blue');
       ui.activeRoleBadge.textContent = CONFIG.ROLE_LABELS[game.controlledRole];
       ui.btnCamera.textContent = game.cameraMode === 'broadcast' ? 'Cam: Broadcast (V)' : 'Cam: Behind (V)';
 
@@ -808,19 +831,21 @@
 
       const ready = bp >= CONFIG.POWER.MAX;
       ui.btnSpecial.textContent = ready ? 'LIPAT! (MAX)' : `LIPAT! (${bp}%)`;
-      ui.btnSpecial.className = ready
-        ? 'lipat-ready bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold px-4 py-2.5 sm:py-2 rounded-2xl shadow-xl text-xs sm:text-sm cursor-pointer transition border border-yellow-200'
-        : 'bg-slate-700/80 text-slate-300 font-bold px-4 py-2.5 sm:py-2 rounded-2xl shadow-xl text-xs sm:text-sm cursor-pointer transition border border-white/15';
+      ui.btnSpecial.classList.toggle('ready', ready);
 
       players.forEach((p) => {
         p.activeRing.visible = (p.team === 'blue' && p.role === game.controlledRole);
       });
 
-      const showServeHint =
-        (game.state === 'serve_wait' || game.state === 'serve_toss') &&
-        game.servingTeam === 'blue' &&
-        game.controlledRole === 'tekong';
-      ui.serveHint.classList.toggle('hidden', !showServeHint);
+      const isBlueServe = game.servingTeam === 'blue';
+      const showFeederThrowHint = isBlueServe && game.state === 'serve_wait' && game.controlledRole === 'feeder';
+      const showTekongServeHint = isBlueServe && (game.state === 'serve_wait' || game.state === 'serve_toss') && game.controlledRole === 'tekong';
+      if (showFeederThrowHint) {
+        ui.serveHint.textContent = 'Tekan SPACE untuk Baling (W=Tinggi / S=Rendah)';
+      } else if (showTekongServeHint) {
+        ui.serveHint.textContent = 'Tekan SPACE untuk Servis!';
+      }
+      ui.serveHint.classList.toggle('hidden', !(showFeederThrowHint || showTekongServeHint));
       ui.antiDropBadge.classList.toggle('hidden', !game.redAntiDropActive);
     }
 
@@ -853,7 +878,8 @@
     // =========================================================================
     function resetPositionsForServe() {
       players.forEach((p) => {
-        p.pos.copy(p.homePos);
+        const startPos = (p.team === game.servingTeam) ? SERVE_POS[p.team][p.role] : p.homePos;
+        p.pos.copy(startPos);
         p.rig.position.y = 0;
         p.rig.rotation.set(0, 0, 0);
         p.vy = 0;
@@ -1151,10 +1177,33 @@
       }
     }
 
+    // Toss serve ball slightly IN FRONT of Tekong's service circle so Tekong stays planted
+    function tossServeBall(heightMode = 'normal') {
+      const tekong = getPlayer(game.servingTeam, 'tekong');
+      const forwardDir = game.servingTeam === 'blue' ? -1 : 1; // Blue faces -Z, Red faces +Z
+      const targetZ = tekong.pos.z + forwardDir * CONFIG.ASSIST.OFFSET_BACK_Z;
+      const targetY = heightMode === 'high' ? 1.42 : (heightMode === 'low' ? 1.00 : 1.24);
+      const flightTime = heightMode === 'high' ? 0.98 : (heightMode === 'low' ? 0.70 : 0.82);
+
+      _v1.set(tekong.pos.x, targetY, targetZ);
+      computeArcVelocity(ball.pos, _v1, flightTime, ball.vel);
+      game.state = 'serve_toss';
+      if (heightMode === 'high') showBanner('LAMBUNG TINGGI!', 0.65);
+      else if (heightMode === 'low') showBanner('LAMBUNG RENDAH!', 0.65);
+      updateHUD();
+    }
+
     function triggerUserAction() {
       if (game.state === 'menu' || game.state === 'match_over') return;
       const user = getPlayer('blue', game.controlledRole);
       const hb = CONFIG.HITBOX;
+
+      // Manual Feeder throw when user controls Feeder during Blue serve
+      if (game.state === 'serve_wait' && game.servingTeam === 'blue' && game.controlledRole === 'feeder') {
+        const mode = (keys['KeyW'] || keys['ArrowUp']) ? 'high' : ((keys['KeyS'] || keys['ArrowDown']) ? 'low' : 'normal');
+        tossServeBall(mode);
+        return;
+      }
 
       if (game.state === 'serve_toss' && game.servingTeam === 'blue' && game.controlledRole === 'tekong') {
         _v1.set(user.pos.x, user.rig.position.y + 1.0, user.pos.z);
@@ -1240,6 +1289,10 @@
     // 10. ARCADE BOT CONTROLLER (isActiveChaser + Anti-Drop Formation)
     // =========================================================================
     function getAdjustedHomePos(p, outVec) {
+      if ((game.state === 'serve_wait' || game.state === 'serve_toss') && p.team === game.servingTeam) {
+        outVec.copy(SERVE_POS[p.team][p.role]);
+        return outVec;
+      }
       outVec.copy(p.homePos);
       // Anti-cheese: when Blue spams drop shots, Red shifts forward to guard the net
       if (p.team === 'red' && game.redAntiDropActive) {
@@ -1414,10 +1467,10 @@
         const snap = Math.sin(phase * Math.PI);
 
         if (p.actionType === 'roll_spike') {
-          // LIPAT GULUNG (360° acrobatic backflip + slight side twist + overhead leg whip!)
-          p.rig.rotation.x = -phase * Math.PI * 2;
-          p.rig.rotation.y = Math.sin(phase * Math.PI) * 0.35;
-          p.rig.rotation.z = Math.sin(phase * Math.PI) * 0.22;
+          // LIPAT GULUNG (360° flip reversed + slight side twist + overhead leg whip!)
+          p.rig.rotation.x = phase * Math.PI * 2;
+          p.rig.rotation.y = -Math.sin(phase * Math.PI) * 0.35;
+          p.rig.rotation.z = -Math.sin(phase * Math.PI) * 0.22;
 
           // 0-30% tuck windup, 30-65% leg snaps straight into ball, 65-100% land tuck
           const rKnee = phase < 0.30
@@ -1561,13 +1614,15 @@
 
     function stepBallAndRules(dt) {
       if (game.state === 'serve_wait') {
-        game.stateTimer -= dt;
-        if (game.stateTimer <= 0) {
-          const tekong = getPlayer(game.servingTeam, 'tekong');
-          _v1.set(tekong.pos.x, 1.38, tekong.pos.z);
-          computeArcVelocity(ball.pos, _v1, 0.72, ball.vel);
-          game.state = 'serve_toss';
-          updateHUD();
+        const feeder = getPlayer(game.servingTeam, 'feeder');
+        ball.pos.set(feeder.pos.x, 1.15, feeder.pos.z);
+
+        const waitManualFeeder = (game.servingTeam === 'blue' && game.controlledRole === 'feeder');
+        if (!waitManualFeeder) {
+          game.stateTimer -= dt;
+          if (game.stateTimer <= 0) {
+            tossServeBall('normal');
+          }
         }
       } else if (game.state === 'serve_toss') {
         ball.vel.y += CONFIG.GRAVITY * dt;
@@ -1641,21 +1696,123 @@
 
       stepBallAndRules(dt);
 
-      // Update ball trajectory predictions (kick height for bots, floor height for landing ring)
-      game.predictedKick = predictBallLanding(ball.pos, ball.vel, CONFIG.GRAVITY, 0.62);
+      // Update ball trajectory predictions (CONFIG.ASSIST.TARGET_Y for kick assist/bots, floor for landing ring)
+      game.predictedKick = predictBallLanding(ball.pos, ball.vel, CONFIG.GRAVITY, CONFIG.ASSIST.TARGET_Y);
       game.predictedFloor = predictBallLanding(ball.pos, ball.vel, CONFIG.GRAVITY, CONFIG.BALL_RADIUS);
 
-      // Update landing ring & direct shadow
+      // Update landing ring #1 (yellow floor spot) & direct shadow
       const showRing = game.state === 'rally' || game.state === 'serve_toss';
       landingRing.visible = showRing;
       if (showRing) {
         landingRing.position.set(game.predictedFloor.x, 0.016, game.predictedFloor.z);
-        const scale = Math.max(0.65, Math.min(1.4, 0.72 + ball.pos.y * 0.18));
+        const scale = Math.max(0.70, Math.min(1.25, 0.78 + ball.pos.y * 0.12));
         landingRing.scale.set(scale, scale, 1);
       }
+
+      // Update player assist stand ring #2 (ONLY on Blue player's side: z >= -0.05)
+      const showAssist = CONFIG.ASSIST.ENABLED && showRing && game.predictedKick.z >= -0.05 && ball.vel.lengthSq() > 0.04;
+      assistRing.visible = showAssist;
+      assistLink.visible = showAssist;
+      if (showAssist) {
+        const ax = THREE.MathUtils.clamp(game.predictedKick.x + CONFIG.ASSIST.OFFSET_X, -CONFIG.HALF_W - 0.3, CONFIG.HALF_W + 0.3);
+        const az = THREE.MathUtils.clamp(game.predictedKick.z + CONFIG.ASSIST.OFFSET_BACK_Z, 0.36, CONFIG.HALF_L + 0.55);
+        assistRing.position.set(ax, 0.022, az);
+
+        const userP = getPlayer('blue', game.controlledRole);
+        const distToAssist = Math.hypot(userP.pos.x - ax, userP.pos.z - az);
+        const inPosition = distToAssist <= CONFIG.ASSIST.SNAP_HINT_DIST;
+        const colorHex = inPosition ? 0x4ade80 : 0x38bdf8;
+        assistRingMat.color.setHex(colorHex);
+        assistTimingMat.color.setHex(colorHex);
+
+        // Shrinking timing ring as ball approaches kick height
+        const tKick = game.predictedKick.timeToLand;
+        const showTiming = tKick > 0 && tKick <= 0.75;
+        assistTimingRing.visible = showTiming;
+        if (showTiming) {
+          const timingScale = 1.0 + (tKick / 0.75) * 0.9;
+          assistTimingRing.position.set(ax, 0.024, az);
+          assistTimingRing.scale.set(timingScale, timingScale, 1);
+          assistTimingMat.opacity = inPosition ? 0.85 : 0.55;
+        }
+
+        // Connector line: yellow floor spot <-> cyan/green player stand spot
+        assistLinkPositions[0] = game.predictedFloor.x;
+        assistLinkPositions[1] = 0.018;
+        assistLinkPositions[2] = game.predictedFloor.z;
+        assistLinkPositions[3] = ax;
+        assistLinkPositions[4] = 0.018;
+        assistLinkPositions[5] = az;
+        assistLinkGeo.attributes.position.needsUpdate = true;
+      } else {
+        assistTimingRing.visible = false;
+      }
+
       ballShadow.position.set(ball.pos.x, 0.012, ball.pos.z);
       const shadowScale = Math.max(0.45, 1.0 - ball.pos.y * 0.12);
       ballShadow.scale.set(shadowScale, shadowScale, 1);
+
+      // Update dashed predicted ball trajectory arc (ONLY on Blue player's side: z >= 0)
+      trajectoryLine.visible = showRing && ball.vel.lengthSq() > 0.04;
+      if (trajectoryLine.visible) {
+        const dtStep = 0.045;
+        let px = ball.pos.x, py = ball.pos.y, pz = ball.pos.z;
+        let vx = ball.vel.x, vy = ball.vel.y, vz = ball.vel.z;
+        let segIdx = 0;
+        let drawToggle = 0;
+
+        for (let step = 0; step < 60 && segIdx < TRAJ_MAX_SEGS; step++) {
+          const nx = px + vx * dtStep;
+          const nvy = vy + CONFIG.GRAVITY * dtStep;
+          const ny = py + vy * dtStep + 0.5 * CONFIG.GRAVITY * dtStep * dtStep;
+          const nz = pz + vz * dtStep;
+
+          // Clip segment strictly to player's side (z >= 0) and above floor (y >= BALL_RADIUS)
+          let x0 = px, y0 = py, z0 = pz;
+          let x1 = nx, y1 = ny, z1 = nz;
+          let stopAtFloor = false;
+
+          if (ny <= CONFIG.BALL_RADIUS && py > CONFIG.BALL_RADIUS) {
+            const frac = THREE.MathUtils.clamp((py - CONFIG.BALL_RADIUS) / (py - ny), 0, 1);
+            x1 = px + (nx - px) * frac;
+            y1 = CONFIG.BALL_RADIUS;
+            z1 = pz + (nz - pz) * frac;
+            stopAtFloor = true;
+          }
+
+          if ((z0 >= 0 || z1 >= 0) && !(z0 < 0 && z1 < 0)) {
+            if (z0 < 0 && z1 >= 0) {
+              const frac = -z0 / (z1 - z0 || 1e-6);
+              x0 = x0 + (x1 - x0) * frac;
+              y0 = y0 + (y1 - y0) * frac;
+              z0 = 0;
+            } else if (z0 >= 0 && z1 < 0) {
+              const frac = -z0 / (z1 - z0 || 1e-6);
+              x1 = x0 + (x1 - x0) * frac;
+              y1 = y0 + (y1 - y0) * frac;
+              z1 = 0;
+            }
+            if (drawToggle % 2 === 0) {
+              const base = segIdx * 6;
+              trajPositions[base] = x0;
+              trajPositions[base + 1] = Math.max(CONFIG.BALL_RADIUS, y0);
+              trajPositions[base + 2] = z0;
+              trajPositions[base + 3] = x1;
+              trajPositions[base + 4] = Math.max(CONFIG.BALL_RADIUS, y1);
+              trajPositions[base + 5] = z1;
+              segIdx++;
+            }
+            drawToggle++;
+          }
+
+          if (stopAtFloor || ny <= CONFIG.BALL_RADIUS) break;
+          px = nx; py = ny; pz = nz;
+          vy = nvy;
+        }
+        trajGeo.setDrawRange(0, segIdx * 2);
+        trajGeo.attributes.position.needsUpdate = true;
+        trajectoryLine.visible = segIdx > 0;
+      }
 
       updateActiveChasers();
       for (let i = 0; i < players.length; i++) {

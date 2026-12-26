@@ -366,41 +366,51 @@
 
     // Slider metadata for every editable parameter
     const PARAM_META = {
-      duration:   { label: 'Duration (s)',        min: 0.12, max: 1.2,  step: 0.02, isRad: false },
-      spinTurns:  { label: 'Flip Turns (1=360°)', min: -2.0, max: 2.0,  step: 0.25, isRad: false },
-      rigPitch:   { label: 'Torso Pitch (X)',     min: -1.5, max: 1.5,  step: 0.02, isRad: true },
-      rigYaw:     { label: 'Torso Twist (Y)',     min: -2.0, max: 2.0,  step: 0.02, isRad: true },
-      rigRoll:    { label: 'Torso Tilt (Z)',      min: -1.5, max: 1.5,  step: 0.02, isRad: true },
-      rHipBase:   { label: 'R Hip Base (X)',      min: -2.5, max: 1.5,  step: 0.02, isRad: true },
-      rHipSnap:   { label: 'R Hip Snap (X)',      min: -2.0, max: 2.0,  step: 0.02, isRad: true },
-      rHip:       { label: 'R Hip (X)',           min: -2.5, max: 1.5,  step: 0.02, isRad: true },
-      rHipYaw:    { label: 'R Hip Twist (Y)',     min: -1.6, max: 1.6,  step: 0.02, isRad: true },
-      rHipRoll:   { label: 'R Hip Side (Z)',      min: -1.6, max: 1.6,  step: 0.02, isRad: true },
-      rKneeBase:  { label: 'R Knee Base',         min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
-      rKneeSnap:  { label: 'R Knee Snap',         min: -1.5, max: 2.2,  step: 0.02, isRad: true },
-      rKneeStart: { label: 'R Knee Start',        min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
-      rKneeTuck:  { label: 'R Knee Tuck',         min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
-      rKneeMid:   { label: 'R Knee Mid',          min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
-      rKneeEnd:   { label: 'R Knee End',          min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
-      rKnee:      { label: 'R Knee',              min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
-      rAnkleBase: { label: 'R Ankle Base',        min: -1.0, max: 1.0,  step: 0.02, isRad: true },
-      rAnkleSnap: { label: 'R Ankle Snap',        min: -1.0, max: 1.0,  step: 0.02, isRad: true },
-      rAnkle:     { label: 'R Ankle',             min: -1.0, max: 1.0,  step: 0.02, isRad: true },
-      lHip:       { label: 'L Hip (X)',           min: -2.5, max: 1.5,  step: 0.02, isRad: true },
-      lHipYaw:    { label: 'L Hip Twist (Y)',     min: -1.6, max: 1.6,  step: 0.02, isRad: true },
-      lHipRoll:   { label: 'L Hip Side (Z)',      min: -1.6, max: 1.6,  step: 0.02, isRad: true },
-      lKnee:      { label: 'L Knee',              min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
-      lAnkle:     { label: 'L Ankle',             min: -1.0, max: 1.0,  step: 0.02, isRad: true },
-      lArm:       { label: 'L Shoulder (X)',      min: -2.4, max: 2.0,  step: 0.02, isRad: true },
-      lElbow:     { label: 'L Elbow Bend (X)',    min: -2.2, max: 0.0,  step: 0.02, isRad: true },
-      rArm:       { label: 'R Shoulder (X)',      min: -2.4, max: 2.0,  step: 0.02, isRad: true },
-      rElbow:     { label: 'R Elbow Bend (X)',    min: -2.2, max: 0.0,  step: 0.02, isRad: true }
+      duration:    { label: 'Duration (s)',        min: 0.12, max: 1.2,  step: 0.02, isRad: false },
+      spinTurns:   { label: 'Flip Turns (1=360°)', min: -2.0, max: 2.0,  step: 0.25, isRad: false },
+      impactPitch: { label: 'Impact Hang Pitch',   min: -2.6, max: 0.0,  step: 0.02, isRad: true },
+      crouchPitch: { label: 'Land Crouch Pitch',   min: 0.0,  max: 1.4,  step: 0.02, isRad: true },
+      rigPitch:    { label: 'Torso Pitch (X)',     min: -1.5, max: 1.5,  step: 0.02, isRad: true },
+      rigYaw:      { label: 'Torso Twist (Y)',     min: -2.0, max: 2.0,  step: 0.02, isRad: true },
+      rigRoll:     { label: 'Torso Tilt (Z)',      min: -1.5, max: 1.5,  step: 0.02, isRad: true },
+      rHipBase:    { label: 'R Hip Base (X)',      min: -2.5, max: 1.5,  step: 0.02, isRad: true },
+      rHipSnap:    { label: 'R Hip Snap (X)',      min: -2.0, max: 2.0,  step: 0.02, isRad: true },
+      rHipCock:    { label: 'R Hip Cock (X)',      min: -1.5, max: 1.5,  step: 0.02, isRad: true },
+      rHipKick:    { label: 'R Hip Kick (X)',      min: -2.4, max: 0.5,  step: 0.02, isRad: true },
+      rHip:        { label: 'R Hip (X)',           min: -2.5, max: 1.5,  step: 0.02, isRad: true },
+      rHipYaw:     { label: 'R Hip Twist (Y)',     min: -1.6, max: 1.6,  step: 0.02, isRad: true },
+      rHipRoll:    { label: 'R Hip Side (Z)',      min: -1.6, max: 1.6,  step: 0.02, isRad: true },
+      rKneeBase:   { label: 'R Knee Base',         min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
+      rKneeSnap:   { label: 'R Knee Snap',         min: -1.5, max: 2.2,  step: 0.02, isRad: true },
+      rKneeCock:   { label: 'R Knee Cock',         min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
+      rKneeKick:   { label: 'R Knee Kick',         min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
+      rKneeStart:  { label: 'R Knee Start',        min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
+      rKneeTuck:   { label: 'R Knee Tuck',         min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
+      rKneeMid:    { label: 'R Knee Mid',          min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
+      rKneeEnd:    { label: 'R Knee End',          min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
+      rKnee:       { label: 'R Knee',              min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
+      rAnkleBase:  { label: 'R Ankle Base',        min: -1.0, max: 1.0,  step: 0.02, isRad: true },
+      rAnkleSnap:  { label: 'R Ankle Snap',        min: -1.0, max: 1.0,  step: 0.02, isRad: true },
+      rAnkle:      { label: 'R Ankle',             min: -1.0, max: 1.0,  step: 0.02, isRad: true },
+      lHipDrive:   { label: 'L Hip Drive Up (X)',  min: -2.4, max: 0.5,  step: 0.02, isRad: true },
+      lHipSplit:   { label: 'L Hip Split (X)',     min: -1.0, max: 1.6,  step: 0.02, isRad: true },
+      lHip:        { label: 'L Hip (X)',           min: -2.5, max: 1.5,  step: 0.02, isRad: true },
+      lHipYaw:     { label: 'L Hip Twist (Y)',     min: -1.6, max: 1.6,  step: 0.02, isRad: true },
+      lHipRoll:    { label: 'L Hip Side (Z)',      min: -1.6, max: 1.6,  step: 0.02, isRad: true },
+      lKneeDrive:  { label: 'L Knee Drive',        min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
+      lKneeSplit:  { label: 'L Knee Split',        min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
+      lKnee:       { label: 'L Knee',              min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
+      lAnkle:      { label: 'L Ankle',             min: -1.0, max: 1.0,  step: 0.02, isRad: true },
+      lArm:        { label: 'L Shoulder (X)',      min: -2.4, max: 2.0,  step: 0.02, isRad: true },
+      lElbow:      { label: 'L Elbow Bend (X)',    min: -2.2, max: 0.0,  step: 0.02, isRad: true },
+      rArm:        { label: 'R Shoulder (X)',      min: -2.4, max: 2.0,  step: 0.02, isRad: true },
+      rElbow:      { label: 'R Elbow Bend (X)',    min: -2.2, max: 0.0,  step: 0.02, isRad: true }
     };
 
     const JUMP_HEIGHTS = {
       sepak_sila: 0,
       serve_kick: 0,
-      roll_spike: 1.25,
+      roll_spike: 1.05,
       block: 0.85,
       heading: 0.65,
       walk: 0,
@@ -493,9 +503,11 @@
     function setCamPreset(preset, activeBtn) {
       document.querySelectorAll('#btn-cam-side, #btn-cam-front, #btn-cam-3q').forEach(b => b.classList.remove('active'));
       activeBtn.classList.add('active');
-      if (preset === 'side') { camYawDeg = -90; camPitchDeg = 12; camDist = 3.8; }
-      else if (preset === 'front') { camYawDeg = 0; camPitchDeg = 12; camDist = 3.8; }
-      else { camYawDeg = -45; camPitchDeg = 20; camDist = 4.2; }
+      const isAerial = currentAction === 'roll_spike';
+      target.y = isAerial ? 1.32 : 0.92;
+      if (preset === 'side') { camYawDeg = -90; camPitchDeg = 10; camDist = isAerial ? 4.9 : 3.8; }
+      else if (preset === 'front') { camYawDeg = 0; camPitchDeg = 10; camDist = isAerial ? 4.9 : 3.8; }
+      else { camYawDeg = -45; camPitchDeg = 18; camDist = isAerial ? 5.2 : 4.2; }
       updateCam();
     }
 
@@ -644,7 +656,7 @@
     function updateRefBall() {
       if (currentAction === 'heading') refBall.position.set(0, 1.55 + player.rig.position.y * 0.4, 0.25);
       else if (currentAction === 'block') refBall.position.set(0, 1.2 + player.rig.position.y * 0.6, 0.35);
-      else if (currentAction === 'roll_spike') refBall.position.set(-0.09, 2.05, 0.15);
+      else if (currentAction === 'roll_spike') refBall.position.set(-0.28, 2.50, 0.04);
       else if (currentAction === 'serve_kick') refBall.position.set(-0.09, 0.22, -0.18);
       else refBall.position.set(0.0, 0.62, 0.39);
     }
@@ -679,6 +691,15 @@
         currentAction = btn.dataset.action;
         phase = 0;
         player.rig.rotation.set(0, 0, 0);
+        if (player.bodyPivot) player.bodyPivot.rotation.set(0, 0, 0);
+        if (currentAction === 'roll_spike') {
+          target.y = 1.32;
+          if (camDist < 4.8) camDist = 4.9;
+        } else {
+          target.y = 0.92;
+          if (camDist > 4.4) camDist = 3.8;
+        }
+        updateCam();
         renderSliders();
         applyCurrentPose();
       });

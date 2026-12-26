@@ -16,10 +16,14 @@ export const DEFAULT_ANIM_PARAMS = {
     rigPitch: -0.08,
     rHipBase: -0.52,
     rHipSnap: -0.48,
+    rHipYaw: 0.0,   // Turn right knee/foot left-right (Y)
+    rHipRoll: 0.0,  // Swing right leg sideways (Z)
     rKneeBase: 0.72,
     rKneeSnap: -0.25,
     rAnkle: 0.12,
     lHip: 0.08,
+    lHipYaw: 0.0,
+    lHipRoll: 0.0,
     lKnee: 0.22,
     lAnkle: -0.08,
     lArm: -0.45,
@@ -30,12 +34,16 @@ export const DEFAULT_ANIM_PARAMS = {
     rigPitch: -0.18,
     rHipBase: -0.75,
     rHipSnap: -0.85,
+    rHipYaw: 0.0,
+    rHipRoll: 0.0,
     rKneeStart: 0.95,
     rKneeMid: 0.12,
     rKneeEnd: 0.55,
     rAnkleBase: -0.25,
     rAnkleSnap: 0.15,
     lHip: 0.22,
+    lHipYaw: 0.0,
+    lHipRoll: 0.0,
     lKnee: 0.36,
     lAnkle: -0.18,
     lArm: -0.65,
@@ -46,12 +54,16 @@ export const DEFAULT_ANIM_PARAMS = {
     rigPitch: -0.18,
     rHipBase: -0.75,
     rHipSnap: -0.85,
+    rHipYaw: 0.0,
+    rHipRoll: 0.0,
     rKneeStart: 0.95,
     rKneeMid: 0.12,
     rKneeEnd: 0.55,
     rAnkleBase: -0.25,
     rAnkleSnap: 0.15,
     lHip: 0.22,
+    lHipYaw: 0.0,
+    lHipRoll: 0.0,
     lKnee: 0.36,
     lAnkle: -0.18,
     lArm: -0.65,
@@ -64,12 +76,16 @@ export const DEFAULT_ANIM_PARAMS = {
     rigRoll: -0.22,
     rHipBase: -1.25,
     rHipSnap: -0.65,
+    rHipYaw: 0.0,
+    rHipRoll: 0.0,
     rKneeStart: 0.25,
     rKneeTuck: 1.15,
     rKneeSnap: 0.08,
     rKneeEnd: 0.72,
     rAnkle: -0.35,
     lHip: -0.45,
+    lHipYaw: 0.0,
+    lHipRoll: 0.0,
     lKnee: 1.05,
     lAnkle: 0.15,
     lArm: -1.20,
@@ -80,9 +96,13 @@ export const DEFAULT_ANIM_PARAMS = {
     rigPitch: 0.05,
     rigYaw: 1.15,
     rHip: -0.68,
+    rHipYaw: 0.0,
+    rHipRoll: 0.0,
     rKnee: 0.98,
     rAnkle: 0.18,
     lHip: -0.62,
+    lHipYaw: 0.0,
+    lHipRoll: 0.0,
     lKnee: 0.95,
     lAnkle: 0.18,
     lArm: -0.25,
@@ -92,9 +112,13 @@ export const DEFAULT_ANIM_PARAMS = {
     duration: 0.32,
     rigPitch: 0.42,
     rHip: 0.12,
+    rHipYaw: 0.0,
+    rHipRoll: 0.0,
     rKnee: 0.30,
     rAnkle: 0.0,
     lHip: -0.18,
+    lHipYaw: 0.0,
+    lHipRoll: 0.0,
     lKnee: 0.38,
     lAnkle: 0.0,
     lArm: -0.85,
@@ -230,10 +254,14 @@ export function applyActionPose(p, actionType, rawPhase, params = DEFAULT_ANIM_P
         : lerp(a.rKneeSnap, a.rKneeEnd, (phase - 0.65) / 0.35));
 
     p.rightLeg.hip.rotation.x = a.rHipBase + snap * a.rHipSnap;
+    p.rightLeg.hip.rotation.y = snap * (a.rHipYaw || 0);
+    p.rightLeg.hip.rotation.z = snap * (a.rHipRoll || 0);
     p.rightLeg.knee.rotation.x = rKnee;
     p.rightLeg.ankle.rotation.x = a.rAnkle;
 
     p.leftLeg.hip.rotation.x = a.lHip;
+    p.leftLeg.hip.rotation.y = a.lHipYaw || 0;
+    p.leftLeg.hip.rotation.z = a.lHipRoll || 0;
     p.leftLeg.knee.rotation.x = a.lKnee;
     p.leftLeg.ankle.rotation.x = a.lAnkle;
 
@@ -246,10 +274,14 @@ export function applyActionPose(p, actionType, rawPhase, params = DEFAULT_ANIM_P
     p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.3);
 
     p.leftLeg.hip.rotation.x = a.lHip;
+    p.leftLeg.hip.rotation.y = a.lHipYaw || 0;
+    p.leftLeg.hip.rotation.z = a.lHipRoll || 0;
     p.leftLeg.knee.rotation.x = a.lKnee;
     p.leftLeg.ankle.rotation.x = a.lAnkle;
 
     p.rightLeg.hip.rotation.x = a.rHip;
+    p.rightLeg.hip.rotation.y = a.rHipYaw || 0;
+    p.rightLeg.hip.rotation.z = a.rHipRoll || 0;
     p.rightLeg.knee.rotation.x = a.rKnee;
     p.rightLeg.ankle.rotation.x = a.rAnkle;
 
@@ -262,10 +294,14 @@ export function applyActionPose(p, actionType, rawPhase, params = DEFAULT_ANIM_P
     p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.3);
 
     p.leftLeg.hip.rotation.x = a.lHip;
+    p.leftLeg.hip.rotation.y = a.lHipYaw || 0;
+    p.leftLeg.hip.rotation.z = a.lHipRoll || 0;
     p.leftLeg.knee.rotation.x = a.lKnee;
     p.leftLeg.ankle.rotation.x = a.lAnkle || 0;
 
     p.rightLeg.hip.rotation.x = a.rHip;
+    p.rightLeg.hip.rotation.y = a.rHipYaw || 0;
+    p.rightLeg.hip.rotation.z = a.rHipRoll || 0;
     p.rightLeg.knee.rotation.x = a.rKnee;
     p.rightLeg.ankle.rotation.x = a.rAnkle || 0;
 
@@ -278,10 +314,14 @@ export function applyActionPose(p, actionType, rawPhase, params = DEFAULT_ANIM_P
     p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.3);
 
     p.rightLeg.hip.rotation.x = a.rHipBase + snap * a.rHipSnap;
+    p.rightLeg.hip.rotation.y = snap * (a.rHipYaw || 0);
+    p.rightLeg.hip.rotation.z = snap * (a.rHipRoll || 0);
     p.rightLeg.knee.rotation.x = a.rKneeBase + snap * a.rKneeSnap;
     p.rightLeg.ankle.rotation.x = a.rAnkle;
 
     p.leftLeg.hip.rotation.x = a.lHip;
+    p.leftLeg.hip.rotation.y = a.lHipYaw || 0;
+    p.leftLeg.hip.rotation.z = a.lHipRoll || 0;
     p.leftLeg.knee.rotation.x = a.lKnee;
     p.leftLeg.ankle.rotation.x = a.lAnkle;
 
@@ -300,10 +340,14 @@ export function applyActionPose(p, actionType, rawPhase, params = DEFAULT_ANIM_P
       : lerp(a.rKneeMid, a.rKneeEnd, (phase - 0.35) / 0.65);
 
     p.rightLeg.hip.rotation.x = a.rHipBase + snap * a.rHipSnap;
+    p.rightLeg.hip.rotation.y = snap * (a.rHipYaw || 0);
+    p.rightLeg.hip.rotation.z = snap * (a.rHipRoll || 0);
     p.rightLeg.knee.rotation.x = rKnee;
     p.rightLeg.ankle.rotation.x = a.rAnkleBase + snap * a.rAnkleSnap;
 
     p.leftLeg.hip.rotation.x = a.lHip;
+    p.leftLeg.hip.rotation.y = a.lHipYaw || 0;
+    p.leftLeg.hip.rotation.z = a.lHipRoll || 0;
     p.leftLeg.knee.rotation.x = a.lKnee;
     p.leftLeg.ankle.rotation.x = a.lAnkle;
 
@@ -333,10 +377,14 @@ export function updateMatchstickAnimation(p, dt, isMoving = false, params = DEFA
     p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.25);
 
     p.leftLeg.hip.rotation.x = ease(p.leftLeg.hip.rotation.x, -0.45, 0.28);
+    p.leftLeg.hip.rotation.y = ease(p.leftLeg.hip.rotation.y, 0, 0.28);
+    p.leftLeg.hip.rotation.z = ease(p.leftLeg.hip.rotation.z, 0, 0.28);
     p.leftLeg.knee.rotation.x = ease(p.leftLeg.knee.rotation.x, 0.85, 0.28);
     p.leftLeg.ankle.rotation.x = ease(p.leftLeg.ankle.rotation.x, 0.22, 0.28);
 
     p.rightLeg.hip.rotation.x = ease(p.rightLeg.hip.rotation.x, -0.35, 0.28);
+    p.rightLeg.hip.rotation.y = ease(p.rightLeg.hip.rotation.y, 0, 0.28);
+    p.rightLeg.hip.rotation.z = ease(p.rightLeg.hip.rotation.z, 0, 0.28);
     p.rightLeg.knee.rotation.x = ease(p.rightLeg.knee.rotation.x, 0.78, 0.28);
     p.rightLeg.ankle.rotation.x = ease(p.rightLeg.ankle.rotation.x, 0.22, 0.28);
 
@@ -352,10 +400,14 @@ export function updateMatchstickAnimation(p, dt, isMoving = false, params = DEFA
     const sR = Math.sin(p.walkPhase + Math.PI);
 
     p.leftLeg.hip.rotation.x = sL * 0.52;
+    p.leftLeg.hip.rotation.y = ease(p.leftLeg.hip.rotation.y, 0, 0.25);
+    p.leftLeg.hip.rotation.z = ease(p.leftLeg.hip.rotation.z, 0, 0.25);
     p.leftLeg.knee.rotation.x = 0.08 + Math.max(0, -sL) * 0.68;
     p.leftLeg.ankle.rotation.x = -sL * 0.14;
 
     p.rightLeg.hip.rotation.x = sR * 0.52;
+    p.rightLeg.hip.rotation.y = ease(p.rightLeg.hip.rotation.y, 0, 0.25);
+    p.rightLeg.hip.rotation.z = ease(p.rightLeg.hip.rotation.z, 0, 0.25);
     p.rightLeg.knee.rotation.x = 0.08 + Math.max(0, -sR) * 0.68;
     p.rightLeg.ankle.rotation.x = -sR * 0.14;
 
@@ -368,10 +420,14 @@ export function updateMatchstickAnimation(p, dt, isMoving = false, params = DEFA
     p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.25);
 
     p.leftLeg.hip.rotation.x = ease(p.leftLeg.hip.rotation.x, -0.06, 0.2);
+    p.leftLeg.hip.rotation.y = ease(p.leftLeg.hip.rotation.y, 0, 0.2);
+    p.leftLeg.hip.rotation.z = ease(p.leftLeg.hip.rotation.z, 0, 0.2);
     p.leftLeg.knee.rotation.x = ease(p.leftLeg.knee.rotation.x, 0.12, 0.2);
     p.leftLeg.ankle.rotation.x = ease(p.leftLeg.ankle.rotation.x, -0.06, 0.2);
 
     p.rightLeg.hip.rotation.x = ease(p.rightLeg.hip.rotation.x, -0.06, 0.2);
+    p.rightLeg.hip.rotation.y = ease(p.rightLeg.hip.rotation.y, 0, 0.2);
+    p.rightLeg.hip.rotation.z = ease(p.rightLeg.hip.rotation.z, 0, 0.2);
     p.rightLeg.knee.rotation.x = ease(p.rightLeg.knee.rotation.x, 0.12, 0.2);
     p.rightLeg.ankle.rotation.x = ease(p.rightLeg.ankle.rotation.x, -0.06, 0.2);
 

@@ -1331,6 +1331,7 @@
 
       const feeder = getPlayer(team, 'feeder');
       const striker = getPlayer(team, 'striker');
+      const tekong = getPlayer(team, 'tekong');
       const isSpecialLipat = forceAction === 'roll_spike';
       const isHeadHeight = ball.pos.y >= player.rig.position.y + 1.22;
       const isLowBall = ball.pos.y <= 0.42;
@@ -1341,33 +1342,63 @@
         isSpecialLipat ||
         (isUser && player.role === 'striker' && ball.touches === 2 && player.pos.z < 1.65 && ball.pos.y > 1.35);
 
-      // Touch 1: Receive -> high controlled pass to Feeder
+      // Helper: compute a safe in-court target slightly in front of a teammate (toward the net)
+      const computePassTarget = (targetPlayer, isHighSet = false) => {
+        const towardNetDir = team === 'blue' ? -1 : 1;
+        const tx = THREE.MathUtils.clamp(
+          targetPlayer.pos.x,
+          -CONFIG.HALF_W + 0.45,
+          CONFIG.HALF_W - 0.45
+        );
+        const minZ = team === 'blue' ? 0.72 : -CONFIG.HALF_L + 0.55;
+        const maxZ = team === 'blue' ? CONFIG.HALF_L - 0.55 : -0.72;
+        const tz = THREE.MathUtils.clamp(
+          targetPlayer.pos.z + towardNetDir * CONFIG.ASSIST.OFFSET_BACK_Z,
+          minZ,
+          maxZ
+        );
+        const nearNet = Math.abs(tz) < 2.3;
+        const ty = isHighSet ? (nearNet ? 1.25 : 1.05) : 1.00;
+        const dist = Math.hypot(tx - ball.pos.x, tz - ball.pos.z);
+        const baseFlight = isHighSet ? (nearNet ? 1.16 : 1.06) : 1.02;
+        const flightTime = THREE.MathUtils.clamp(baseFlight + dist * 0.045, 1.00, 1.32);
+        return { tx, ty, tz, flightTime };
+      };
+
+      // Touch 1: Receive -> controlled high pass to Feeder (or user/Tekong if Feeder received)
       if (ball.touches === 1 && !isSpecialLipat) {
         const useHeading = forceAction === 'heading' || (forceAction !== 'sepak' && isHeadHeight);
         const anim = useHeading ? 'heading' : footKickAnim;
         startAction(player, anim, 0.30);
         if (useHeading && player.rig.position.y === 0) player.vy = 2.6;
         addPower(team, CONFIG.POWER.RECEIVE_GAIN);
-        _v1.set(
-          feeder.homePos.x * 0.72,
-          2.05,
-          team === 'blue' ? 2.15 : -2.15
-        );
-        computeArcVelocity(ball.pos, _v1, 0.86, ball.vel);
+
+        let receiver = feeder;
+        if (player === feeder) {
+          receiver = (team === 'blue' && !isUser) ? getPlayer('blue', game.controlledRole) : tekong;
+        }
+        const pass = computePassTarget(receiver, false);
+        _v1.set(pass.tx, pass.ty, pass.tz);
+        computeArcVelocity(ball.pos, _v1, pass.flightTime, ball.vel);
       }
-      // Touch 2: Set high to Striker near net (unless earlyNetAttack / Special Lipat)
+      // Touch 2: Set high to wherever the active player (or attacker) is currently standing
       else if (ball.touches === 2 && !earlyNetAttack) {
         const useHeading = forceAction === 'heading' || (forceAction !== 'sepak' && isHeadHeight);
         const anim = useHeading ? 'heading' : footKickAnim;
         startAction(player, anim, 0.30);
         if (useHeading && player.rig.position.y === 0) player.vy = 2.6;
         addPower(team, CONFIG.POWER.SET_GAIN);
-        _v1.set(
-          striker.homePos.x * 0.55,
-          2.55,
-          team === 'blue' ? 1.0 : -1.0
-        );
-        computeArcVelocity(ball.pos, _v1, 0.84, ball.vel);
+
+        let targetAttacker;
+        if (team === 'blue' && !isUser) {
+          // Bot Feeder/teammate always sets directly to where the user-controlled player is!
+          targetAttacker = getPlayer('blue', game.controlledRole);
+        } else {
+          targetAttacker = (player === striker) ? tekong : striker;
+        }
+        const set = computePassTarget(targetAttacker, true);
+        _v1.set(set.tx, set.ty, set.tz);
+        computeArcVelocity(ball.pos, _v1, set.flightTime, ball.vel);
       }
       // Touch 3 (or early net attack / Special Lipat Gulung!): Attack over net
       else {

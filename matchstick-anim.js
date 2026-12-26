@@ -168,6 +168,23 @@ export function createMatchstickRig(team = 'blue', role = 'striker') {
   head.castShadow = true;
   body.add(head);
 
+  // Clean matchstick eyes on the front (+Z) of the head so facing direction is always obvious
+  const matEyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const matEyePupil = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+  const eyeWhiteGeo = new THREE.SphereGeometry(0.025, 10, 10);
+  const eyePupilGeo = new THREE.SphereGeometry(0.015, 8, 8);
+  [-0.052, 0.052].forEach((ex) => {
+    const sclera = new THREE.Mesh(eyeWhiteGeo, matEyeWhite);
+    sclera.position.set(ex, 0.006, 0.128);
+    sclera.scale.set(1, 1.1, 0.55);
+    head.add(sclera);
+
+    const pupil = new THREE.Mesh(eyePupilGeo, matEyePupil);
+    pupil.position.set(ex, 0.006, 0.137);
+    pupil.scale.set(1, 1.05, 0.6);
+    head.add(pupil);
+  });
+
   const band = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.022, 8, 18), matAccent);
   band.rotation.x = Math.PI / 2;
   band.position.y = 1.49;

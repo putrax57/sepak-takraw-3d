@@ -517,7 +517,7 @@
         homePos,
         vy: 0,
         kickAnim: 0,
-        actionType: 'none', // 'sepak_sila' | 'heading' | 'block' | 'serve_kick' | 'spike' | 'roll_spike'
+        actionType: 'none', // 'sepak_sila' | 'heading' | 'block' | 'serve_kick' | 'roll_spike'
         actionTimer: 0,
         actionDuration: 0.30,
         walkPhase: 0,
@@ -1331,6 +1331,8 @@
       const striker = getPlayer(team, 'striker');
       const isSpecialLipat = forceAction === 'roll_spike';
       const isHeadHeight = ball.pos.y >= player.rig.position.y + 1.22;
+      const isLowBall = ball.pos.y <= 0.42;
+      const footKickAnim = isLowBall ? 'serve_kick' : 'sepak_sila';
 
       // Allow user Striker near net on Touch 2 with high ball to do an early attack (or Special Lipat!)
       const earlyNetAttack =
@@ -1340,7 +1342,7 @@
       // Touch 1: Receive -> high controlled pass to Feeder
       if (ball.touches === 1 && !isSpecialLipat) {
         const useHeading = forceAction === 'heading' || (forceAction !== 'sepak' && isHeadHeight);
-        const anim = useHeading ? 'heading' : 'sepak_sila';
+        const anim = useHeading ? 'heading' : footKickAnim;
         startAction(player, anim, 0.30);
         if (useHeading && player.rig.position.y === 0) player.vy = 2.6;
         addPower(team, CONFIG.POWER.RECEIVE_GAIN);
@@ -1354,7 +1356,7 @@
       // Touch 2: Set high to Striker near net (unless earlyNetAttack / Special Lipat)
       else if (ball.touches === 2 && !earlyNetAttack) {
         const useHeading = forceAction === 'heading' || (forceAction !== 'sepak' && isHeadHeight);
-        const anim = useHeading ? 'heading' : 'sepak_sila';
+        const anim = useHeading ? 'heading' : footKickAnim;
         startAction(player, anim, 0.30);
         if (useHeading && player.rig.position.y === 0) player.vy = 2.6;
         addPower(team, CONFIG.POWER.SET_GAIN);
@@ -1423,10 +1425,10 @@
             if (forceAction !== 'sepak' && player.rig.position.y === 0) {
               player.vy = 4.6;
             }
-            startAction(player, 'spike', 0.34);
+            startAction(player, footKickAnim, 0.34);
           } else {
             const useHeading = forceAction !== 'sepak' && isHeadHeight;
-            startAction(player, useHeading ? 'heading' : 'sepak_sila', 0.30);
+            startAction(player, useHeading ? 'heading' : footKickAnim, 0.30);
           }
           const flightTime = isSpike ? 0.62 : (isDrop ? 0.78 : 1.05);
           _v1.set(tx, 0.15, tz);

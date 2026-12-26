@@ -196,7 +196,9 @@
       NET_HEIGHT: 1.52,
       NET_MESH_HEIGHT: 0.70,
       BALL_RADIUS: 0.08,
-      GRAVITY: -11.5,
+      GRAVITY: -10.0,
+      FLOOR_RESTITUTION: 0.58, // Dead-ball bounce height ratio after point ends
+      FLOOR_FRICTION: 0.84,    // Horizontal slowdown per floor bounce
       WIN_SCORE: 11,
       USER_SPEED: 5.2,
       TEAMMATE_BOT_SPEED: 4.4,
@@ -1333,7 +1335,7 @@
       }
 
       game.state = 'point_pause';
-      game.stateTimer = 1.4;
+      game.stateTimer = 1.8;
     }
 
     // =========================================================================
@@ -2097,12 +2099,19 @@
         // 2) Jumping net block collisions
         checkNetBlockCollisions();
 
-        // 3) Floor hit & bounds check
+        // 3) Floor hit & bounds check (start dead-ball bounce when point is awarded)
         if (ball.pos.y <= CONFIG.BALL_RADIUS) {
           ball.pos.y = CONFIG.BALL_RADIUS;
           const inBounds =
             Math.abs(ball.pos.x) <= CONFIG.HALF_W + CONFIG.BALL_RADIUS &&
             Math.abs(ball.pos.z) <= CONFIG.HALF_L + CONFIG.BALL_RADIUS;
+          if (Math.abs(ball.vel.y) > 0.75) {
+            ball.vel.y = Math.abs(ball.vel.y) * CONFIG.FLOOR_RESTITUTION;
+          } else {
+            ball.vel.y = 0;
+          }
+          ball.vel.x *= CONFIG.FLOOR_FRICTION;
+          ball.vel.z *= CONFIG.FLOOR_FRICTION;
           if (!inBounds) {
             awardPoint(ball.lastTouchTeam === 'blue' ? 'red' : 'blue', '(OUT)');
           } else {
@@ -2110,6 +2119,31 @@
           }
         }
       } else if (game.state === 'point_pause') {
+        // Dead-ball physics: bounce 2-3 times (restitution 0.58) then roll smoothly to a stop
+        if (ball.pos.y > CONFIG.BALL_RADIUS || ball.vel.y > 0) {
+          ball.vel.y += CONFIG.GRAVITY * dt;
+          ball.pos.addScaledVector(ball.vel, dt);
+          if (ball.pos.y <= CONFIG.BALL_RADIUS) {
+            ball.pos.y = CONFIG.BALL_RADIUS;
+            if (Math.abs(ball.vel.y) > 0.75) {
+              ball.vel.y = Math.abs(ball.vel.y) * CONFIG.FLOOR_RESTITUTION;
+            } else {
+              ball.vel.y = 0;
+            }
+            ball.vel.x *= CONFIG.FLOOR_FRICTION;
+            ball.vel.z *= CONFIG.FLOOR_FRICTION;
+          }
+        } else {
+          // Ground rolling drag until stopped
+          const drag = Math.pow(0.28, dt);
+          ball.vel.x *= drag;
+          ball.vel.z *= drag;
+          ball.pos.x += ball.vel.x * dt;
+          ball.pos.z += ball.vel.z * dt;
+        }
+        ballGroup.rotation.x += ball.vel.z * dt * 2.8;
+        ballGroup.rotation.z -= ball.vel.x * dt * 2.8;
+
         game.stateTimer -= dt;
         if (game.stateTimer <= 0) prepareServe();
       }

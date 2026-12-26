@@ -280,7 +280,6 @@
         <div class="card-title">1. Action / Pergerakan</div>
         <div class="action-grid">
           <button data-action="sepak_sila" class="btn action-btn active">sepak_sila</button>
-          <button data-action="spike" class="btn action-btn">spike</button>
           <button data-action="serve_kick" class="btn action-btn">serve_kick</button>
           <button data-action="roll_spike" class="btn action-btn">roll_spike</button>
           <button data-action="block" class="btn action-btn">block</button>
@@ -399,7 +398,6 @@
     const JUMP_HEIGHTS = {
       sepak_sila: 0,
       serve_kick: 0,
-      spike: 0.9,
       roll_spike: 1.25,
       block: 0.85,
       heading: 0.65,
@@ -645,7 +643,7 @@
       if (currentAction === 'heading') refBall.position.set(0, 1.55 + player.rig.position.y * 0.4, 0.25);
       else if (currentAction === 'block') refBall.position.set(0, 1.2 + player.rig.position.y * 0.6, 0.35);
       else if (currentAction === 'roll_spike') refBall.position.set(-0.09, 2.05, 0.15);
-      else if (currentAction === 'spike' || currentAction === 'serve_kick') refBall.position.set(-0.09, 1.25 + player.rig.position.y * 0.5, 0.55);
+      else if (currentAction === 'serve_kick') refBall.position.set(-0.09, 0.22, -0.18);
       else refBall.position.set(0.0, 0.62, 0.39);
     }
 

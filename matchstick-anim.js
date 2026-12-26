@@ -29,30 +29,10 @@ export const DEFAULT_ANIM_PARAMS = {
     lArm: -0.35,
     rArm: -0.35
   },
-  spike: {
-    duration: 0.34,
-    rigPitch: -0.18,
-    rHipBase: -0.75,
-    rHipSnap: -0.85,
-    rHipYaw: 0.0,
-    rHipRoll: 0.0,
-    rKneeStart: 0.95,
-    rKneeMid: 0.12,
-    rKneeEnd: 0.55,
-    rAnkleBase: -0.25,
-    rAnkleSnap: 0.15,
-    lHip: 0.22,
-    lHipYaw: 0.0,
-    lHipRoll: 0.0,
-    lKnee: 0.36,
-    lAnkle: -0.18,
-    lArm: -0.65,
-    rArm: 0.55
-  },
   serve_kick: {
     duration: 0.34,
     rigPitch: -0.18,
-    rHipBase: -0.75,
+    rHipBase: 1.50,  // Low-ball sweep near the floor
     rHipSnap: -0.85,
     rHipYaw: 0.0,
     rHipRoll: 0.0,
@@ -330,9 +310,8 @@ export function applyActionPose(p, actionType, rawPhase, params = DEFAULT_ANIM_P
     p.leftArm.rotation.x = a.lArm;
     p.rightArm.rotation.x = a.rArm;
   } else {
-    // 'spike' or 'serve_kick'
-    const key = actionType === 'serve_kick' ? 'serve_kick' : 'spike';
-    const a = params[key] || DEFAULT_ANIM_PARAMS.spike;
+    // 'serve_kick': low-ball sweep near the floor
+    const a = params.serve_kick || DEFAULT_ANIM_PARAMS.serve_kick;
     p.rig.rotation.x = a.rigPitch * snap;
     p.rig.rotation.y = ease(p.rig.rotation.y, 0, 0.3);
     p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.3);

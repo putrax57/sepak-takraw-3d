@@ -483,29 +483,46 @@ html, body {
   50% { box-shadow: 0 0 18px 4px rgba(250, 204, 21, 0.78); transform: scale(1.04); }
 }
 
-/* Mobile D-pad (diamond grid) */
-.mobile-dpad {
+/* Virtual Joystick (smooth circular analog pad on mobile/touch) */
+.joystick {
   display: none;
-  grid-template-columns: repeat(3, 44px);
-  grid-template-rows: repeat(2, 44px);
-  gap: 4px;
+  position: relative;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.45);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
   pointer-events: auto;
+  touch-action: none;
 }
 
-.dpad-btn {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: rgba(15, 23, 42, 0.62);
-  font-size: 15px;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
+.joystick.active {
+  border-color: rgba(56, 189, 248, 0.72);
+  background: rgba(15, 23, 42, 0.58);
 }
-.dpad-btn:active {
-  background: rgba(14, 165, 233, 0.72);
+
+.joystick-cross {
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+}
+
+.joystick-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.5);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 
 .btn-jump-mobile {
@@ -677,61 +694,105 @@ html, body {
     padding: 5px 14px;
   }
 
-  /* Put serve/anti-drop hints cleanly above the bottom action cluster */
+  /* Put serve/anti-drop hints cleanly above the bottom controls */
   .hud-hints {
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 124px);
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 150px);
   }
 
-  .mobile-dpad {
-    display: grid;
+  .hud-bottom {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 20px);
   }
 
-  /* Right arcade triangle: LIPAT on top, LOMPAT + SEPAK neatly underneath */
+  .joystick {
+    display: block;
+  }
+
+  /* Right arcade cluster: BIG LIPAT button on top, LOMPAT + SEPAK neatly underneath */
   .action-cluster {
     flex-direction: column;
     align-items: flex-end;
-    gap: 6px;
+    gap: 8px;
   }
 
   .btn-special {
-    font-size: 11px;
-    padding: 6px 12px;
-    border-radius: 999px;
+    font-size: 13px;
+    padding: 12px 18px;
+    min-width: 130px;
+    border-radius: 16px;
   }
 
   .mobile-action-row {
     display: flex;
     align-items: flex-end;
-    gap: 8px;
+    gap: 10px;
+  }
+}
+
+/* Portrait phones (<= 600px wide): 2 neat top rows & raise buttons +72px (~1.9cm) clear of nav bar */
+@media (max-width: 600px) and (orientation: portrait) {
+  .hud-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+
+  .scoreboard {
+    max-width: 100%;
+  }
+
+  .hud-controls {
+    gap: 6px;
+  }
+
+  .hud-btn {
+    padding: 6px 10px;
+    font-size: 11px;
+    border-radius: 10px;
+  }
+
+  /* Raise bottom controls +72px above default 12px (total 84px) without overlapping the court */
+  .hud-bottom {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 72px);
+  }
+
+  .hud-hints {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 206px);
+  }
+
+  .status-banner {
+    top: 19%;
   }
 }
 
 /* Extra-tight portrait phones (<= 420px wide) */
 @media (max-width: 420px) {
-  .mobile-dpad {
-    grid-template-columns: repeat(3, 40px);
-    grid-template-rows: repeat(2, 40px);
-    gap: 4px;
+  .joystick {
+    width: 104px;
+    height: 104px;
   }
-  .dpad-btn {
-    width: 40px;
-    height: 40px;
-    font-size: 14px;
+  .joystick-knob {
+    width: 42px;
+    height: 42px;
+  }
+  .btn-special {
+    font-size: 12px;
+    padding: 11px 16px;
+    min-width: 124px;
   }
   .btn-jump-mobile {
-    width: 54px;
-    height: 54px;
+    width: 58px;
+    height: 58px;
     font-size: 10px;
   }
   .btn-kick-mobile {
-    width: 58px;
-    height: 58px;
+    width: 62px;
+    height: 62px;
     font-size: 11px;
   }
   .power-track {
-    width: 30px;
+    width: 34px;
   }
   .power-group {
-    min-width: 48px;
+    min-width: 52px;
   }
 }

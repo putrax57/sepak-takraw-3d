@@ -19,7 +19,7 @@
   <!-- 3D Viewport -->
   <div id="canvas-container"></div>
 
-  <!-- Top HUD: Score, Difficulty, Active Role, Camera Toggle -->
+  <!-- Top HUD: Compact Scoreboard + Essential Controls -->
   <div class="hud-top">
     <!-- Scoreboard -->
     <div class="panel scoreboard">
@@ -37,16 +37,16 @@
       <div class="divider"></div>
       <div class="stat-box">
         <span class="stat-label">Touch</span>
-        <span id="touch-counter" class="stat-value yellow-text">0 / 3</span>
+        <span id="touch-counter" class="stat-value yellow-text">0/3</span>
       </div>
       <div class="divider"></div>
       <div class="stat-box">
         <span class="stat-label">Serve</span>
         <span id="serve-indicator" class="stat-value blue-text">BLUE</span>
       </div>
-      <div class="divider desktop-only"></div>
-      <!-- Arcade Special Power Meters -->
-      <div class="power-group desktop-only">
+      <div class="divider"></div>
+      <!-- Compact Power Meters (visible on desktop & mobile!) -->
+      <div class="power-group">
         <div class="power-row">
           <span class="power-label blue-text">PWR</span>
           <div class="power-track">
@@ -54,7 +54,7 @@
           </div>
           <span id="power-text-blue" class="power-pct yellow-text">0%</span>
         </div>
-        <div class="power-row">
+        <div class="power-row desktop-only">
           <span class="power-label red-text">BOT</span>
           <div class="power-track">
             <div id="power-bar-red" class="power-fill power-fill-red"></div>
@@ -64,43 +64,82 @@
       </div>
     </div>
 
-    <!-- Right HUD Controls -->
+    <!-- Right HUD Controls (compact pills on phone) -->
     <div class="hud-controls">
-      <div class="panel role-badge">
-        <span class="stat-label">Active Role</span>
+      <div class="panel role-badge desktop-only">
+        <span class="stat-label">Role</span>
         <span id="active-role-badge" class="role-value">Striker</span>
       </div>
 
-      <div class="panel diff-group" role="group" aria-label="Bot Difficulty">
+      <div class="panel diff-group desktop-only" role="group" aria-label="Bot Difficulty">
         <button data-diff="easy" class="diff-btn">Easy</button>
         <button data-diff="medium" class="diff-btn active">Medium</button>
         <button data-diff="hard" class="diff-btn">Hard</button>
       </div>
 
-      <button id="btn-switch-role" class="panel hud-btn">Role (Tab/C)</button>
-      <button id="btn-camera" class="panel hud-btn">Cam: Broadcast (V)</button>
+      <button id="btn-switch-role" class="panel hud-btn">Role</button>
+      <button id="btn-camera" class="panel hud-btn">Cam</button>
       <button id="btn-reset" class="panel hud-btn hud-btn-danger">Reset</button>
     </div>
   </div>
+
+  <!-- Slide-out Left Info Tab (Key Info, Tips & Mobile Settings) -->
+  <button id="btn-info-tab" class="panel info-tab-handle" aria-label="Toggle info panel">Info ▸</button>
+  <aside id="info-drawer" class="panel info-drawer" aria-hidden="true">
+    <div class="info-drawer-header">
+      <span class="info-drawer-title">Info & Kawalan</span>
+      <button id="btn-info-close" class="info-close-btn" aria-label="Close">✕</button>
+    </div>
+
+    <div class="info-section">
+      <div class="info-label">Tahap Bot</div>
+      <div class="diff-group drawer-diff-group" role="group" aria-label="Bot Difficulty Mobile">
+        <button data-diff="easy" class="diff-btn">Easy</button>
+        <button data-diff="medium" class="diff-btn active">Medium</button>
+        <button data-diff="hard" class="diff-btn">Hard</button>
+      </div>
+    </div>
+
+    <div class="info-section">
+      <div class="info-label">Posisi Aktif</div>
+      <div id="drawer-role-badge" class="role-value">Striker</div>
+    </div>
+
+    <div class="info-section">
+      <div class="info-label">Kawalan</div>
+      <div class="info-keys">
+        <div><kbd>WASD</kbd> Gerak / D-pad</div>
+        <div><kbd class="kbd-jump">SPACE</kbd> Lompat (Head / Block)</div>
+        <div><kbd>F</kbd> Sepak / Servis</div>
+        <div><kbd class="kbd-gold">E / SHIFT</kbd> LIPAT! (100%)</div>
+        <div><kbd>TAB / C</kbd> Tukar Posisi</div>
+        <div><kbd>V</kbd> Tukar Kamera</div>
+      </div>
+    </div>
+
+    <div class="info-section info-tip">
+      <strong>Tip Feeder:</strong> Semasa servis Biru, tahan <kbd>W</kbd> (Tinggi) atau <kbd>S</kbd> (Rendah) sebelum tekan <strong>F / SEPAK</strong>.
+    </div>
+  </aside>
 
   <!-- Center Status Banner -->
   <div id="status-banner" class="status-banner hidden">
     <div id="status-banner-text" class="status-banner-text">POINT!</div>
   </div>
 
-  <!-- Bottom Control Legend & Mobile Controls -->
-  <div class="hud-bottom">
-    <!-- Desktop Keyboard Legend -->
-    <div class="panel legend">
-      <span><kbd>WASD</kbd> Gerak</span>
-      <span><kbd class="kbd-jump">SPACE</kbd> Lompat (Head / Block)</span>
-      <span><kbd>F</kbd> Sepak</span>
-      <span><kbd class="kbd-gold">E / SHIFT</kbd> LIPAT!</span>
-      <span><kbd>TAB/C</kbd> Posisi</span>
-      <span><kbd>V</kbd> Kamera</span>
+  <!-- Floating Hint Badges (placed cleanly above bottom controls) -->
+  <div class="hud-hints">
+    <div id="anti-drop-badge" class="panel hint-badge hint-drop hidden">
+      Bot: Guard Net (Anti-Drop)
     </div>
+    <div id="serve-hint" class="panel hint-badge yellow-text hidden">
+      Tekan F untuk Servis!
+    </div>
+  </div>
 
-    <!-- Mobile Touch D-Pad (shown on small screens) -->
+  <!-- Bottom Touch & Action Controls -->
+  <div class="hud-bottom">
+    <!-- Touch D-Pad (bottom-left) -->
     <div class="mobile-dpad" id="mobile-dpad">
       <div></div>
       <button data-key="KeyW" class="panel dpad-btn" aria-label="Up">▲</button>
@@ -110,17 +149,13 @@
       <button data-key="KeyD" class="panel dpad-btn" aria-label="Right">▶</button>
     </div>
 
-    <!-- Right Action Buttons -->
-    <div class="action-group">
-      <div id="anti-drop-badge" class="panel hint-badge hint-drop hidden">
-        Bot: Guard Net (Anti-Drop)
-      </div>
-      <div id="serve-hint" class="panel hint-badge yellow-text hidden">
-        Tekan F untuk Servis!
-      </div>
+    <!-- Action Cluster (bottom-right: triangle on phone, inline on desktop) -->
+    <div class="action-cluster">
       <button id="btn-special" class="btn-special">LIPAT! (0%)</button>
-      <button id="btn-jump-mobile" class="btn-jump-mobile">LOMPAT</button>
-      <button id="btn-kick-mobile" class="btn-kick-mobile">SEPAK</button>
+      <div class="mobile-action-row">
+        <button id="btn-jump-mobile" class="btn-jump-mobile">LOMPAT</button>
+        <button id="btn-kick-mobile" class="btn-kick-mobile">SEPAK</button>
+      </div>
     </div>
   </div>
 
@@ -268,11 +303,15 @@
       touchCounter: document.getElementById('touch-counter'),
       serveIndicator: document.getElementById('serve-indicator'),
       activeRoleBadge: document.getElementById('active-role-badge'),
+      drawerRoleBadge: document.getElementById('drawer-role-badge'),
       diffButtons: document.querySelectorAll('.diff-btn'),
       btnSwitchRole: document.getElementById('btn-switch-role'),
       btnCamera: document.getElementById('btn-camera'),
       btnReset: document.getElementById('btn-reset'),
       btnPlay: document.getElementById('btn-play'),
+      btnInfoTab: document.getElementById('btn-info-tab'),
+      btnInfoClose: document.getElementById('btn-info-close'),
+      infoDrawer: document.getElementById('info-drawer'),
       btnJumpMobile: document.getElementById('btn-jump-mobile'),
       btnKickMobile: document.getElementById('btn-kick-mobile'),
       btnSpecial: document.getElementById('btn-special'),
@@ -672,6 +711,9 @@
       lastTouchPlayer: null
     };
 
+    const isPortraitViewport = () => window.innerHeight > window.innerWidth;
+    let lastIsPortrait = isPortraitViewport();
+
     const game = {
       state: 'menu', // 'menu' | 'serve_wait' | 'serve_toss' | 'rally' | 'point_pause' | 'match_over'
       score: { blue: 0, red: 0 },
@@ -679,7 +721,7 @@
       hitstopTimer: 0,
       servingTeam: 'blue',
       controlledRole: 'striker',
-      cameraMode: 'broadcast', // 'broadcast' | 'behind'
+      cameraMode: lastIsPortrait ? 'behind' : 'broadcast', // auto Behind on portrait phones
       difficulty: 'medium',
       stateTimer: 0,
       shotId: 0,
@@ -759,13 +801,22 @@
       if ((e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) triggerSpecialLipat();
       if ((e.code === 'Tab' || e.code === 'KeyC') && !e.repeat) cycleControlledRole();
       if (e.code === 'KeyV' && !e.repeat) toggleCamera();
+      if (e.code === 'Escape') setInfoDrawer(false);
     });
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
-    ui.btnPlay.addEventListener('click', (e) => { e.currentTarget.blur(); startGame(); });
+    function setInfoDrawer(open) {
+      ui.infoDrawer.classList.toggle('open', open);
+      ui.infoDrawer.setAttribute('aria-hidden', String(!open));
+      ui.btnInfoTab.textContent = open ? 'Info ◂' : 'Info ▸';
+    }
+
+    ui.btnPlay.addEventListener('click', (e) => { e.currentTarget.blur(); setInfoDrawer(false); startGame(); });
     ui.btnReset.addEventListener('click', (e) => { e.currentTarget.blur(); resetMatch(); });
     ui.btnSwitchRole.addEventListener('click', (e) => { e.currentTarget.blur(); cycleControlledRole(); });
     ui.btnCamera.addEventListener('click', (e) => { e.currentTarget.blur(); toggleCamera(); });
+    ui.btnInfoTab.addEventListener('click', (e) => { e.currentTarget.blur(); setInfoDrawer(!ui.infoDrawer.classList.contains('open')); });
+    ui.btnInfoClose.addEventListener('click', (e) => { e.currentTarget.blur(); setInfoDrawer(false); });
     ui.btnJumpMobile.addEventListener('click', (e) => { e.currentTarget.blur(); triggerUserJump(); });
     ui.btnKickMobile.addEventListener('click', (e) => { e.currentTarget.blur(); triggerUserAction(); });
     ui.btnSpecial.addEventListener('click', (e) => { e.currentTarget.blur(); triggerSpecialLipat(); });
@@ -819,14 +870,24 @@
     }
 
     function updateHUD() {
+      const compactHUD = window.innerWidth <= 960 || window.innerHeight <= 520;
       ui.scoreBlue.textContent = game.score.blue;
       ui.scoreRed.textContent = game.score.red;
-      ui.touchCounter.textContent = `${ball.touches} / 3`;
-      ui.serveIndicator.textContent = game.servingTeam.toUpperCase();
+      ui.touchCounter.textContent = compactHUD ? `${ball.touches}/3` : `${ball.touches} / 3`;
+      ui.serveIndicator.textContent = compactHUD
+        ? (game.servingTeam === 'blue' ? 'YOU' : 'BOT')
+        : game.servingTeam.toUpperCase();
       ui.serveIndicator.classList.toggle('blue-text', game.servingTeam === 'blue');
       ui.serveIndicator.classList.toggle('red-text', game.servingTeam !== 'blue');
-      ui.activeRoleBadge.textContent = CONFIG.ROLE_LABELS[game.controlledRole];
-      ui.btnCamera.textContent = game.cameraMode === 'broadcast' ? 'Cam: Broadcast (V)' : 'Cam: Behind (V)';
+
+      const roleLabel = CONFIG.ROLE_LABELS[game.controlledRole];
+      ui.activeRoleBadge.textContent = roleLabel;
+      ui.drawerRoleBadge.textContent = roleLabel;
+
+      ui.btnSwitchRole.textContent = compactHUD ? roleLabel.slice(0, 3).toUpperCase() : 'Role (Tab/C)';
+      ui.btnCamera.textContent = compactHUD
+        ? (game.cameraMode === 'broadcast' ? 'Side' : 'Back')
+        : (game.cameraMode === 'broadcast' ? 'Cam: Broadcast (V)' : 'Cam: Behind (V)');
 
       const bp = Math.round(game.power.blue);
       const rp = Math.round(game.power.red);
@@ -868,12 +929,31 @@
     }
 
     function updateCamera(lerpFactor = 0.08) {
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      const isPortrait = aspect < 0.95;
+      const isShortPhone = window.innerHeight <= 520;
+
       if (game.cameraMode === 'broadcast') {
-        _camTargetPos.set(10.5, 6.2, 6.8);
-        _camLookAt.set(0, 1.0, 0);
+        // Pull camera slightly further back on narrow or short phone screens so whole court fits
+        const scale = isPortrait
+          ? THREE.MathUtils.clamp(1.25 / aspect, 1.35, 2.35)
+          : (isShortPhone ? 1.18 : 1.0);
+        _camTargetPos.set(10.5 * scale, 6.2 * scale, 6.8 * scale);
+        _camLookAt.set(0, isPortrait ? -1.4 : (isShortPhone ? 0.5 : 0.9), 0);
       } else {
-        _camTargetPos.set(0, 5.4, 11.2);
-        _camLookAt.set(0, 1.0, -0.8);
+        if (isPortrait) {
+          // Behind-team view zoomed out & lifted slightly upward so whole court fits above touch buttons
+          const distZ = THREE.MathUtils.clamp(9.6 / aspect, 15.0, 22.8);
+          const heightY = distZ * 0.50;
+          _camTargetPos.set(0, heightY, distZ);
+          _camLookAt.set(0, -1.65, 0.25);
+        } else if (isShortPhone) {
+          _camTargetPos.set(0, 6.8, 13.8);
+          _camLookAt.set(0, 0.4, -0.4);
+        } else {
+          _camTargetPos.set(0, 5.8, 12.2);
+          _camLookAt.set(0, 0.85, -0.6);
+        }
       }
       camera.position.lerp(_camTargetPos, lerpFactor);
       camera.lookAt(_camLookAt);
@@ -1868,9 +1948,16 @@
     }
 
     window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
+      const portraitNow = isPortraitViewport();
+      if (portraitNow !== lastIsPortrait) {
+        lastIsPortrait = portraitNow;
+        game.cameraMode = portraitNow ? 'behind' : 'broadcast';
+      }
+      camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      updateCamera(1);
+      updateHUD();
     });
 
     // Expose lightweight debug hooks for automated verification

@@ -349,7 +349,8 @@
       </div>
 
       <div class="note">
-        Shared library: <code>matchstick-anim.js</code>. Players face <strong>+Z</strong> locally, so true <strong>Right = -X</strong> and <strong>Left = +X</strong>. Positive knee rotation bends backward.
+        Shared library: <code>matchstick-anim.js</code>. Players face <strong>+Z</strong> locally, so true <strong>Right = -X</strong> and <strong>Left = +X</strong>. Positive knee rotation bends backward.<br />
+        <strong>Hip Y (Twist):</strong> turns knee/foot left &amp; right. <strong>Hip Z (Side):</strong> swings leg out left &amp; right.
       </div>
     </aside>
   </div>
@@ -371,9 +372,11 @@
       rigPitch:   { label: 'Torso Pitch (X)',     min: -1.5, max: 1.5,  step: 0.02, isRad: true },
       rigYaw:     { label: 'Torso Twist (Y)',     min: -2.0, max: 2.0,  step: 0.02, isRad: true },
       rigRoll:    { label: 'Torso Tilt (Z)',      min: -1.5, max: 1.5,  step: 0.02, isRad: true },
-      rHipBase:   { label: 'R Hip Base',          min: -2.5, max: 1.5,  step: 0.02, isRad: true },
-      rHipSnap:   { label: 'R Hip Snap',          min: -2.0, max: 2.0,  step: 0.02, isRad: true },
-      rHip:       { label: 'R Hip',               min: -2.5, max: 1.5,  step: 0.02, isRad: true },
+      rHipBase:   { label: 'R Hip Base (X)',      min: -2.5, max: 1.5,  step: 0.02, isRad: true },
+      rHipSnap:   { label: 'R Hip Snap (X)',      min: -2.0, max: 2.0,  step: 0.02, isRad: true },
+      rHip:       { label: 'R Hip (X)',           min: -2.5, max: 1.5,  step: 0.02, isRad: true },
+      rHipYaw:    { label: 'R Hip Twist (Y)',     min: -1.6, max: 1.6,  step: 0.02, isRad: true },
+      rHipRoll:   { label: 'R Hip Side (Z)',      min: -1.6, max: 1.6,  step: 0.02, isRad: true },
       rKneeBase:  { label: 'R Knee Base',         min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
       rKneeSnap:  { label: 'R Knee Snap',         min: -1.5, max: 2.2,  step: 0.02, isRad: true },
       rKneeStart: { label: 'R Knee Start',        min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
@@ -384,7 +387,9 @@
       rAnkleBase: { label: 'R Ankle Base',        min: -1.0, max: 1.0,  step: 0.02, isRad: true },
       rAnkleSnap: { label: 'R Ankle Snap',        min: -1.0, max: 1.0,  step: 0.02, isRad: true },
       rAnkle:     { label: 'R Ankle',             min: -1.0, max: 1.0,  step: 0.02, isRad: true },
-      lHip:       { label: 'L Hip',               min: -2.5, max: 1.5,  step: 0.02, isRad: true },
+      lHip:       { label: 'L Hip (X)',           min: -2.5, max: 1.5,  step: 0.02, isRad: true },
+      lHipYaw:    { label: 'L Hip Twist (Y)',     min: -1.6, max: 1.6,  step: 0.02, isRad: true },
+      lHipRoll:   { label: 'L Hip Side (Z)',      min: -1.6, max: 1.6,  step: 0.02, isRad: true },
       lKnee:      { label: 'L Knee',              min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
       lAnkle:     { label: 'L Ankle',             min: -1.0, max: 1.0,  step: 0.02, isRad: true },
       lArm:       { label: 'L Arm (X)',           min: -2.4, max: 2.0,  step: 0.02, isRad: true },

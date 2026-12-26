@@ -7,6 +7,7 @@ import * as THREE from 'three';
 
 const clamp = THREE.MathUtils.clamp;
 const lerp = THREE.MathUtils.lerp;
+const smoothstep = (t) => { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); };
 const ease = (curr, target, factor = 0.22) => curr + (target - curr) * factor;
 
 // Editable default parameters for every matchstick action (angles in radians)
@@ -54,27 +55,29 @@ export const DEFAULT_ANIM_PARAMS = {
     rElbow: -0.55
   },
   roll_spike: {
-    duration: 0.52,
-    spinTurns: 1.0, // 1.0 = full 360° flip
-    rigYaw: -0.35,
-    rigRoll: -0.22,
-    rHipBase: -1.25,
-    rHipSnap: -0.65,
+    duration: 0.62,
+    spinTurns: -1.0,  // -1.0 = backward roll over back/shoulders (chest faces sky at impact)
+    impactPitch: -1.83, // -105° inverted hang angle at ball contact
+    crouchPitch: 0.68,  // +39° forward landing crouch before standing up
+    rigYaw: 0.45,       // Side twist toward the net
+    rigRoll: 0.34,      // Barrel-roll tilt ("gulung")
+    rHipCock: 0.28,     // Right leg cocks back during takeoff
+    rHipKick: -1.55,    // Right leg whips straight UP at impact
     rHipYaw: 0.0,
     rHipRoll: 0.0,
-    rKneeStart: 0.25,
-    rKneeTuck: 1.15,
-    rKneeSnap: 0.08,
-    rKneeEnd: 0.72,
-    rAnkle: -0.35,
-    lHip: -0.45,
+    rKneeCock: 1.05,    // Bent during windup
+    rKneeKick: 0.06,    // Ramrod straight at impact
+    rAnkle: 0.28,       // Pointed foot whip
+    lHipDrive: -1.45,   // Left leg drives UP first on takeoff
+    lHipSplit: 0.55,    // Left leg snaps DOWN into wide scissor split at impact
     lHipYaw: 0.0,
     lHipRoll: 0.0,
-    lKnee: 1.05,
+    lKneeDrive: 0.35,
+    lKneeSplit: 0.68,
     lAnkle: 0.15,
-    lArm: -1.10,
-    lElbow: -0.95,
-    rArm: 0.80,
+    lArm: -2.05,
+    lElbow: -0.45,
+    rArm: -0.95,
     rElbow: -0.85
   },
   block: {
@@ -145,20 +148,30 @@ export function createMatchstickRig(team = 'blue', role = 'striker') {
   const rig = new THREE.Group();
   root.add(rig);
 
+  // Center-of-mass pivot at waist/hip height (0.85m) so airborne flips rotate around
+  // the player's body center instead of the feet (prevents head clipping underground)
+  const bodyPivot = new THREE.Group();
+  bodyPivot.position.y = 0.85;
+  rig.add(bodyPivot);
+
+  const body = new THREE.Group();
+  body.position.y = -0.85;
+  bodyPivot.add(body);
+
   const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.58, 10), matBody);
   torso.position.y = 0.98;
   torso.castShadow = true;
-  rig.add(torso);
+  body.add(torso);
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 14), matHead);
   head.position.y = 1.44;
   head.castShadow = true;
-  rig.add(head);
+  body.add(head);
 
   const band = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.022, 8, 18), matAccent);
   band.rotation.x = Math.PI / 2;
   band.position.y = 1.49;
-  rig.add(band);
+  body.add(band);
 
   const roleDotColor = role === 'striker' ? 0xfacc15 : (role === 'feeder' ? 0x4ade80 : 0xffffff);
   const roleDot = new THREE.Mesh(
@@ -166,7 +179,7 @@ export function createMatchstickRig(team = 'blue', role = 'striker') {
     new THREE.MeshBasicMaterial({ color: roleDotColor })
   );
   roleDot.position.set(0, 1.66, 0);
-  rig.add(roleDot);
+  body.add(roleDot);
 
   const createArm = (xOffset) => {
     const upperLen = 0.24;
@@ -200,7 +213,7 @@ export function createMatchstickRig(team = 'blue', role = 'striker') {
     hand.castShadow = true;
     elbow.add(hand);
 
-    rig.add(shoulder);
+    body.add(shoulder);
     return { shoulder, elbow };
   };
 
@@ -240,7 +253,7 @@ export function createMatchstickRig(team = 'blue', role = 'striker') {
     ankle.add(foot);
     knee.add(ankle);
 
-    rig.add(hip);
+    body.add(hip);
     return { hip, knee, ankle };
   };
 
@@ -250,49 +263,140 @@ export function createMatchstickRig(team = 'blue', role = 'striker') {
   const rightLeg = createLeg(-0.09);
   const leftLeg = createLeg(0.09);
 
-  return { root, rig, activeRing, leftArm, rightArm, leftLeg, rightLeg };
+  return { root, rig, bodyPivot, activeRing, leftArm, rightArm, leftLeg, rightLeg };
 }
 
 // Compute exact joint angles for a given actionType at normalized phase (0 -> 1)
 export function applyActionPose(p, actionType, rawPhase, params = DEFAULT_ANIM_PARAMS) {
   const phase = clamp(rawPhase, 0, 1);
   const snap = Math.sin(phase * Math.PI);
+  const pivot = p.bodyPivot || p.rig;
 
   if (actionType === 'roll_spike') {
+    // Authentic 4-phase Sepak Takraw Roll Spike (Libas Gulung):
+    // 1) 0.00-0.25 Takeoff & Scissor Windup (left leg drives up first, right leg cocks back)
+    // 2) 0.25-0.52 Scissor Switch & Overhead Whip Impact (back faces floor, right leg whips straight UP, left splits DOWN)
+    // 3) 0.52-0.85 Barrel Roll ("gulung") over shoulders into forward landing crouch
+    // 4) 0.85-1.00 Stand up recovery back to ready stance
     const a = params.roll_spike || DEFAULT_ANIM_PARAMS.roll_spike;
-    p.rig.rotation.x = phase * Math.PI * 2 * a.spinTurns;
-    p.rig.rotation.y = snap * a.rigYaw;
-    p.rig.rotation.z = snap * a.rigRoll;
+    const fullTurn = Math.PI * 2 * a.spinTurns;
+    const flipDir = a.spinTurns > 0 ? -1 : 1; // -1.0 default rolls backward (negative X)
+    const impactX = a.impactPitch * flipDir;
+    const windupX = impactX * 0.74;
+    const landX = a.spinTurns === 0 ? 0 : fullTurn + a.crouchPitch * flipDir;
+    const endX = fullTurn;
 
-    const rKnee = phase < 0.30
-      ? lerp(a.rKneeStart, a.rKneeTuck, phase / 0.30)
-      : (phase < 0.65
-        ? lerp(a.rKneeTuck, a.rKneeSnap, (phase - 0.30) / 0.35)
-        : lerp(a.rKneeSnap, a.rKneeEnd, (phase - 0.65) / 0.35));
+    let rx, ry, rz;
+    let rHipX, rKnee, rAnkle;
+    let lHipX, lKnee, lAnkle;
+    let lArmX, lElbow, rArmX, rElbow;
+    let hipTwistBlend = 0;
 
-    p.rightLeg.hip.rotation.x = a.rHipBase + snap * a.rHipSnap;
-    p.rightLeg.hip.rotation.y = snap * (a.rHipYaw || 0);
-    p.rightLeg.hip.rotation.z = snap * (a.rHipRoll || 0);
+    if (phase < 0.25) {
+      const t = smoothstep(phase / 0.25);
+      rx = lerp(0, windupX, t);
+      ry = lerp(0, a.rigYaw * 0.65, t);
+      rz = lerp(0, a.rigRoll * 0.60, t);
+
+      rHipX = lerp(-0.06, a.rHipCock, t);
+      rKnee = lerp(0.12, a.rKneeCock, t);
+      rAnkle = lerp(-0.06, a.rAnkle * 0.5, t);
+
+      lHipX = lerp(-0.06, a.lHipDrive, t);
+      lKnee = lerp(0.12, a.lKneeDrive, t);
+      lAnkle = lerp(-0.06, a.lAnkle, t);
+
+      lArmX = lerp(0.08, -2.25, t);
+      lElbow = lerp(-0.42, -0.35, t);
+      rArmX = lerp(0.08, -2.10, t);
+      rElbow = lerp(-0.42, -0.35, t);
+      hipTwistBlend = t * 0.5;
+    } else if (phase < 0.52) {
+      const t = smoothstep((phase - 0.25) / 0.27);
+      rx = lerp(windupX, impactX, t);
+      ry = lerp(a.rigYaw * 0.65, a.rigYaw, t);
+      rz = lerp(a.rigRoll * 0.60, a.rigRoll, t);
+
+      rHipX = lerp(a.rHipCock, a.rHipKick, t);
+      rKnee = lerp(a.rKneeCock, a.rKneeKick, t);
+      rAnkle = lerp(a.rAnkle * 0.5, a.rAnkle, t);
+
+      lHipX = lerp(a.lHipDrive, a.lHipSplit, t);
+      lKnee = lerp(a.lKneeDrive, a.lKneeSplit, t);
+      lAnkle = a.lAnkle;
+
+      lArmX = lerp(-2.25, a.lArm, t);
+      lElbow = lerp(-0.35, a.lElbow ?? -0.45, t);
+      rArmX = lerp(-2.10, a.rArm, t);
+      rElbow = lerp(-0.35, a.rElbow ?? -0.85, t);
+      hipTwistBlend = lerp(0.5, 1.0, t);
+    } else if (phase < 0.85) {
+      const t = smoothstep((phase - 0.52) / 0.33);
+      rx = lerp(impactX, landX, t);
+      ry = lerp(a.rigYaw, a.rigYaw * 0.2, t);
+      rz = lerp(a.rigRoll, -a.rigRoll * 0.45, t);
+
+      rHipX = lerp(a.rHipKick, -0.58, t);
+      rKnee = lerp(a.rKneeKick, 0.92, t);
+      rAnkle = lerp(a.rAnkle, -0.18, t);
+
+      lHipX = lerp(a.lHipSplit, -0.52, t);
+      lKnee = lerp(a.lKneeSplit, 0.88, t);
+      lAnkle = lerp(a.lAnkle, -0.18, t);
+
+      lArmX = lerp(a.lArm, -0.95, t);
+      lElbow = lerp(a.lElbow ?? -0.45, -0.40, t);
+      rArmX = lerp(a.rArm, -0.95, t);
+      rElbow = lerp(a.rElbow ?? -0.85, -0.40, t);
+      hipTwistBlend = lerp(1.0, 0.0, t);
+    } else {
+      const t = smoothstep((phase - 0.85) / 0.15);
+      rx = lerp(landX, endX, t);
+      ry = lerp(a.rigYaw * 0.2, 0, t);
+      rz = lerp(-a.rigRoll * 0.45, 0, t);
+
+      rHipX = lerp(-0.58, -0.06, t);
+      rKnee = lerp(0.92, 0.12, t);
+      rAnkle = lerp(-0.18, -0.06, t);
+
+      lHipX = lerp(-0.52, -0.06, t);
+      lKnee = lerp(0.88, 0.12, t);
+      lAnkle = lerp(-0.18, -0.06, t);
+
+      lArmX = lerp(-0.95, 0.08, t);
+      lElbow = lerp(-0.40, -0.42, t);
+      rArmX = lerp(-0.95, 0.08, t);
+      rElbow = lerp(-0.40, -0.42, t);
+      hipTwistBlend = 0;
+    }
+
+    pivot.rotation.x = rx;
+    pivot.rotation.y = ry;
+    pivot.rotation.z = rz;
+
+    p.rightLeg.hip.rotation.x = rHipX;
+    p.rightLeg.hip.rotation.y = hipTwistBlend * (a.rHipYaw || 0);
+    p.rightLeg.hip.rotation.z = hipTwistBlend * (a.rHipRoll || 0);
     p.rightLeg.knee.rotation.x = rKnee;
-    p.rightLeg.ankle.rotation.x = a.rAnkle;
+    p.rightLeg.ankle.rotation.x = rAnkle;
 
-    p.leftLeg.hip.rotation.x = a.lHip;
-    p.leftLeg.hip.rotation.y = a.lHipYaw || 0;
-    p.leftLeg.hip.rotation.z = a.lHipRoll || 0;
-    p.leftLeg.knee.rotation.x = a.lKnee;
-    p.leftLeg.ankle.rotation.x = a.lAnkle;
+    p.leftLeg.hip.rotation.x = lHipX;
+    p.leftLeg.hip.rotation.y = hipTwistBlend * (a.lHipYaw || 0);
+    p.leftLeg.hip.rotation.z = hipTwistBlend * (a.lHipRoll || 0);
+    p.leftLeg.knee.rotation.x = lKnee;
+    p.leftLeg.ankle.rotation.x = lAnkle;
 
-    p.leftArm.shoulder.rotation.x = a.lArm;
-    p.leftArm.shoulder.rotation.z = 0.14;
-    p.leftArm.elbow.rotation.x = a.lElbow ?? -0.85;
-    p.rightArm.shoulder.rotation.x = a.rArm;
-    p.rightArm.shoulder.rotation.z = -0.14;
-    p.rightArm.elbow.rotation.x = a.rElbow ?? -0.85;
+    p.leftArm.shoulder.rotation.x = lArmX;
+    p.leftArm.shoulder.rotation.z = 0.24;
+    p.leftArm.elbow.rotation.x = lElbow;
+    p.rightArm.shoulder.rotation.x = rArmX;
+    p.rightArm.shoulder.rotation.z = -0.24;
+    p.rightArm.elbow.rotation.x = rElbow;
   } else if (actionType === 'block') {
     const a = params.block || DEFAULT_ANIM_PARAMS.block;
-    p.rig.rotation.x = ease(p.rig.rotation.x, a.rigPitch, 0.3);
-    p.rig.rotation.y = snap * a.rigYaw;
-    p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.3);
+    pivot.rotation.x = ease(pivot.rotation.x, a.rigPitch, 0.3);
+    pivot.rotation.y = snap * a.rigYaw;
+    pivot.rotation.z = ease(pivot.rotation.z, 0, 0.3);
 
     p.leftLeg.hip.rotation.x = a.lHip;
     p.leftLeg.hip.rotation.y = a.lHipYaw || 0;
@@ -314,9 +418,9 @@ export function applyActionPose(p, actionType, rawPhase, params = DEFAULT_ANIM_P
     p.rightArm.elbow.rotation.x = a.rElbow ?? -1.15;
   } else if (actionType === 'heading') {
     const a = params.heading || DEFAULT_ANIM_PARAMS.heading;
-    p.rig.rotation.x = snap * a.rigPitch;
-    p.rig.rotation.y = ease(p.rig.rotation.y, 0, 0.3);
-    p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.3);
+    pivot.rotation.x = snap * a.rigPitch;
+    pivot.rotation.y = ease(pivot.rotation.y, 0, 0.3);
+    pivot.rotation.z = ease(pivot.rotation.z, 0, 0.3);
 
     p.leftLeg.hip.rotation.x = a.lHip;
     p.leftLeg.hip.rotation.y = a.lHipYaw || 0;
@@ -338,9 +442,9 @@ export function applyActionPose(p, actionType, rawPhase, params = DEFAULT_ANIM_P
     p.rightArm.elbow.rotation.x = a.rElbow ?? -0.95;
   } else if (actionType === 'sepak_sila') {
     const a = params.sepak_sila || DEFAULT_ANIM_PARAMS.sepak_sila;
-    p.rig.rotation.x = a.rigPitch * snap;
-    p.rig.rotation.y = ease(p.rig.rotation.y, 0, 0.3);
-    p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.3);
+    pivot.rotation.x = a.rigPitch * snap;
+    pivot.rotation.y = ease(pivot.rotation.y, 0, 0.3);
+    pivot.rotation.z = ease(pivot.rotation.z, 0, 0.3);
 
     p.rightLeg.hip.rotation.x = a.rHipBase + snap * a.rHipSnap;
     p.rightLeg.hip.rotation.y = snap * (a.rHipYaw || 0);
@@ -363,9 +467,9 @@ export function applyActionPose(p, actionType, rawPhase, params = DEFAULT_ANIM_P
   } else {
     // 'serve_kick': low-ball sweep near the floor
     const a = params.serve_kick || DEFAULT_ANIM_PARAMS.serve_kick;
-    p.rig.rotation.x = a.rigPitch * snap;
-    p.rig.rotation.y = ease(p.rig.rotation.y, 0, 0.3);
-    p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.3);
+    pivot.rotation.x = a.rigPitch * snap;
+    pivot.rotation.y = ease(pivot.rotation.y, 0, 0.3);
+    pivot.rotation.z = ease(pivot.rotation.z, 0, 0.3);
 
     const rKnee = phase < 0.35
       ? lerp(a.rKneeStart, a.rKneeMid, phase / 0.35)
@@ -396,6 +500,8 @@ export function applyActionPose(p, actionType, rawPhase, params = DEFAULT_ANIM_P
 
 // Per-frame procedural animation controller for gameplay
 export function updateMatchstickAnimation(p, dt, isMoving = false, params = DEFAULT_ANIM_PARAMS) {
+  const pivot = p.bodyPivot || p.rig;
+
   if (p.actionTimer > 0) {
     p.actionTimer = Math.max(0, p.actionTimer - dt);
     p.kickAnim = p.actionTimer;
@@ -405,12 +511,13 @@ export function updateMatchstickAnimation(p, dt, isMoving = false, params = DEFA
     if (p.actionTimer === 0) {
       p.actionType = 'none';
       p.rig.rotation.set(0, 0, 0);
+      pivot.rotation.set(0, 0, 0);
     }
   } else if (p.rig.position.y > 0.08) {
     // Airborne tucked pose
-    p.rig.rotation.x = ease(p.rig.rotation.x, 0, 0.25);
-    p.rig.rotation.y = ease(p.rig.rotation.y, 0, 0.25);
-    p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.25);
+    pivot.rotation.x = ease(pivot.rotation.x, 0, 0.25);
+    pivot.rotation.y = ease(pivot.rotation.y, 0, 0.25);
+    pivot.rotation.z = ease(pivot.rotation.z, 0, 0.25);
 
     p.leftLeg.hip.rotation.x = ease(p.leftLeg.hip.rotation.x, -0.45, 0.28);
     p.leftLeg.hip.rotation.y = ease(p.leftLeg.hip.rotation.y, 0, 0.28);
@@ -432,9 +539,9 @@ export function updateMatchstickAnimation(p, dt, isMoving = false, params = DEFA
     p.rightArm.elbow.rotation.x = ease(p.rightArm.elbow.rotation.x, -0.90, 0.25);
   } else if (isMoving) {
     // Walking / jogging cycle with natural bent-elbow arm pump
-    p.rig.rotation.x = ease(p.rig.rotation.x, 0.05, 0.2);
-    p.rig.rotation.y = ease(p.rig.rotation.y, 0, 0.25);
-    p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.25);
+    pivot.rotation.x = ease(pivot.rotation.x, 0.05, 0.2);
+    pivot.rotation.y = ease(pivot.rotation.y, 0, 0.25);
+    pivot.rotation.z = ease(pivot.rotation.z, 0, 0.25);
 
     const sL = Math.sin(p.walkPhase);
     const sR = Math.sin(p.walkPhase + Math.PI);
@@ -460,9 +567,9 @@ export function updateMatchstickAnimation(p, dt, isMoving = false, params = DEFA
     p.rightArm.elbow.rotation.x = -0.45 - Math.max(0, sR) * 0.45;
   } else {
     // Relaxed athletic ready stance
-    p.rig.rotation.x = ease(p.rig.rotation.x, 0, 0.2);
-    p.rig.rotation.y = ease(p.rig.rotation.y, 0, 0.25);
-    p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.25);
+    pivot.rotation.x = ease(pivot.rotation.x, 0, 0.2);
+    pivot.rotation.y = ease(pivot.rotation.y, 0, 0.25);
+    pivot.rotation.z = ease(pivot.rotation.z, 0, 0.25);
 
     p.leftLeg.hip.rotation.x = ease(p.leftLeg.hip.rotation.x, -0.06, 0.2);
     p.leftLeg.hip.rotation.y = ease(p.leftLeg.hip.rotation.y, 0, 0.2);

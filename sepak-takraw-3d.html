@@ -80,6 +80,7 @@
       <button id="btn-switch-role" class="panel hud-btn">Role</button>
       <button id="btn-camera" class="panel hud-btn">Cam</button>
       <button id="btn-pause" class="panel hud-btn hud-btn-pause">Pause</button>
+      <button id="btn-debug" class="panel hud-btn">Debug</button>
       <button id="btn-reset" class="panel hud-btn hud-btn-danger">Reset</button>
     </div>
   </div>
@@ -325,6 +326,7 @@
       btnSwitchRole: document.getElementById('btn-switch-role'),
       btnCamera: document.getElementById('btn-camera'),
       btnPause: document.getElementById('btn-pause'),
+      btnDebug: document.getElementById('btn-debug'),
       btnReset: document.getElementById('btn-reset'),
       btnPlay: document.getElementById('btn-play'),
       btnInfoTab: document.getElementById('btn-info-tab'),
@@ -502,6 +504,40 @@
       const homePos = HOME_POS[team][role].clone();
       root.position.copy(homePos);
 
+      // Debug Mode collision volumes (hidden until Debug button is toggled ON)
+      const debugGroup = new THREE.Group();
+      debugGroup.visible = false;
+      const hb = CONFIG.HITBOX;
+      const kickH = hb.USER_KICK_MAX_Y_OFFSET - hb.KICK_MIN_Y_OFFSET;
+      const kickMat = new THREE.MeshBasicMaterial({
+        color: 0xf97316,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.48,
+        depthWrite: false
+      });
+      const kickFillMat = new THREE.MeshBasicMaterial({
+        color: 0xf97316,
+        transparent: true,
+        opacity: 0.12,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const kickCylGeo = new THREE.CylinderGeometry(1, 1, kickH, 20, 1, true);
+      const kickDebug = new THREE.Group();
+      kickDebug.add(new THREE.Mesh(kickCylGeo, kickFillMat), new THREE.Mesh(kickCylGeo, kickMat));
+      kickDebug.position.y = hb.KICK_MIN_Y_OFFSET + kickH / 2;
+      debugGroup.add(kickDebug);
+
+      const blockGeo = new THREE.BoxGeometry(hb.BLOCK_HALF_X * 2, hb.BLOCK_HALF_Y * 2, hb.BLOCK_HALF_Z * 2);
+      const blockDebug = new THREE.Mesh(
+        blockGeo,
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.72, depthWrite: false })
+      );
+      blockDebug.position.y = 1.05;
+      debugGroup.add(blockDebug);
+      rig.add(debugGroup);
+
       return {
         team,
         role,
@@ -509,6 +545,10 @@
         rig,
         bodyPivot,
         activeRing,
+        debugGroup,
+        kickDebug,
+        kickMat,
+        kickFillMat,
         leftArm,
         rightArm,
         leftLeg,
@@ -553,6 +593,14 @@
     const seam2 = new THREE.Mesh(new THREE.TorusGeometry(CONFIG.BALL_RADIUS * 1.01, 0.008, 6, 20), seamMat);
     seam2.rotation.y = Math.PI / 2;
     ballGroup.add(seam1, seam2);
+
+    // Debug yellow collision sphere on ball
+    const ballDebugSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(CONFIG.BALL_RADIUS * 1.15, 14, 10),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: true, transparent: true, opacity: 0.95, depthWrite: false })
+    );
+    ballDebugSphere.visible = false;
+    ballGroup.add(ballDebugSphere);
     scene.add(ballGroup);
 
     // Ground landing ring #1 (YELLOW = exact spot where ball hits the floor)
@@ -642,6 +690,7 @@
       controlledRole: 'striker',
       cameraMode: lastIsPortrait ? 'behind' : 'broadcast', // auto Behind on portrait phones
       paused: false,
+      debugMode: false,
       difficulty: 'medium',
       stateTimer: 0,
       shotId: 0,
@@ -741,6 +790,11 @@
     ui.btnSwitchRole.addEventListener('click', (e) => { e.currentTarget.blur(); cycleControlledRole(); });
     ui.btnCamera.addEventListener('click', (e) => { e.currentTarget.blur(); toggleCamera(); });
     ui.btnPause.addEventListener('click', (e) => { e.currentTarget.blur(); togglePause(); });
+    ui.btnDebug.addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      game.debugMode = !game.debugMode;
+      updateHUD();
+    });
     ui.btnResume.addEventListener('click', (e) => { e.currentTarget.blur(); setPaused(false); });
     ui.btnCamReset.addEventListener('click', (e) => { e.currentTarget.blur(); resetCustomCamera(); });
     ui.btnInfoTab.addEventListener('click', (e) => { e.currentTarget.blur(); setInfoDrawer(!ui.infoDrawer.classList.contains('open')); });
@@ -883,8 +937,20 @@
       ui.btnSpecial.classList.toggle('ready', ready);
 
       players.forEach((p) => {
-        p.activeRing.visible = (p.team === 'blue' && p.role === game.controlledRole);
+        const isControlled = (p.team === 'blue' && p.role === game.controlledRole);
+        p.activeRing.visible = isControlled;
+        p.debugGroup.visible = game.debugMode;
+        if (game.debugMode) {
+          const rad = isControlled ? CONFIG.HITBOX.USER_KICK_RADIUS_XZ : CONFIG.HITBOX.BOT_KICK_RADIUS_XZ;
+          const col = isControlled ? 0x22c55e : 0xf97316;
+          p.kickDebug.scale.set(rad, 1, rad);
+          p.kickMat.color.setHex(col);
+          p.kickFillMat.color.setHex(col);
+        }
       });
+      ballDebugSphere.visible = game.debugMode;
+      ui.btnDebug.textContent = game.debugMode ? 'Debug: ON' : 'Debug';
+      ui.btnDebug.classList.toggle('active', game.debugMode);
 
       const isBlueServe = game.servingTeam === 'blue';
       const showFeederThrowHint = isBlueServe && game.state === 'serve_wait' && game.controlledRole === 'feeder';

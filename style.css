@@ -1,5 +1,5 @@
 /* =========================================================================
-   Sepak Takraw 3D — Simple Offline Stylesheet (No Tailwind Needed)
+   Sepak Takraw 3D — Simple Offline Stylesheet (Desktop + Mobile Portrait/Landscape)
    ========================================================================= */
 
 * {
@@ -47,13 +47,13 @@ html, body {
 /* ---------- Top HUD ---------- */
 .hud-top {
   position: fixed;
-  top: 12px;
-  left: 12px;
-  right: 12px;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
   z-index: 20;
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+  flex-wrap: nowrap;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   pointer-events: none;
@@ -62,21 +62,22 @@ html, body {
 .scoreboard {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 14px;
-  border-radius: 16px;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 14px;
   pointer-events: auto;
+  flex-shrink: 0;
 }
 
 .team-score {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .dot {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   display: inline-block;
 }
@@ -84,45 +85,46 @@ html, body {
 .dot-red { background: #f43f5e; }
 
 .team-label {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
 .score-num {
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 .dash {
   color: #94a3b8;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
 }
 
 .divider {
   width: 1px;
-  height: 24px;
+  height: 22px;
   background: rgba(255, 255, 255, 0.16);
 }
 
 .stat-box {
   display: flex;
   flex-direction: column;
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
 .stat-label {
-  font-size: 10px;
+  font-size: 9px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: #cbd5e1;
 }
 
 .stat-value {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -131,27 +133,27 @@ html, body {
 .power-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-width: 108px;
+  gap: 3px;
+  min-width: 92px;
 }
 
 .power-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   font-size: 9px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .power-label {
-  width: 24px;
+  width: 22px;
   letter-spacing: 0.04em;
 }
 
 .power-track {
   flex: 1;
-  height: 7px;
+  height: 6px;
   background: #1e293b;
   border-radius: 999px;
   overflow: hidden;
@@ -167,24 +169,23 @@ html, body {
 .power-fill-red { background: linear-gradient(90deg, #f43f5e, #fb923c); }
 
 .power-pct {
-  width: 28px;
+  width: 26px;
   text-align: right;
 }
 
 /* Top-right buttons */
 .hud-controls {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   pointer-events: auto;
 }
 
 .role-badge {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
+  gap: 6px;
+  padding: 6px 10px;
   border-radius: 12px;
 }
 
@@ -198,18 +199,24 @@ html, body {
 .diff-group {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px;
+  gap: 3px;
+  padding: 3px;
   border-radius: 12px;
+}
+
+.drawer-diff-group {
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  justify-content: space-between;
 }
 
 .diff-btn {
   border: none;
   background: transparent;
   color: #cbd5e1;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
-  padding: 5px 10px;
+  padding: 5px 9px;
   border-radius: 8px;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
@@ -224,11 +231,12 @@ html, body {
 }
 
 .hud-btn {
-  padding: 7px 12px;
-  border-radius: 12px;
-  font-size: 12px;
-  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 11px;
+  font-size: 11px;
+  font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
   transition: background 0.15s, transform 0.1s;
 }
 .hud-btn:hover { background: rgba(255, 255, 255, 0.16); }
@@ -236,10 +244,133 @@ html, body {
 .hud-btn-danger { color: #fecdd3; }
 .hud-btn-danger:hover { background: rgba(244, 63, 94, 0.32); }
 
+/* ---------- Slide-out Left Info Tab & Drawer ---------- */
+.info-tab-handle {
+  position: fixed;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  z-index: 25;
+  border-left: none;
+  border-radius: 0 12px 12px 0;
+  padding: 10px 7px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  cursor: pointer;
+  opacity: 0.85;
+  transition: opacity 0.15s, transform 0.2s;
+}
+.info-tab-handle:hover {
+  opacity: 1;
+}
+
+.info-drawer {
+  position: fixed;
+  top: 50%;
+  left: 0;
+  z-index: 35;
+  width: min(260px, 80vw);
+  max-height: 82vh;
+  overflow-y: auto;
+  padding: 14px;
+  border-left: none;
+  border-radius: 0 18px 18px 0;
+  transform: translate(-105%, -50%);
+  transition: transform 0.22s ease;
+  touch-action: pan-y;
+}
+.info-drawer.open {
+  transform: translate(0, -50%);
+}
+
+.info-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.info-drawer-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #fcd34d;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.info-close-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.info-section {
+  margin-bottom: 12px;
+}
+.info-section:last-child {
+  margin-bottom: 0;
+}
+
+.info-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+  margin-bottom: 5px;
+}
+
+.info-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: #e2e8f0;
+}
+
+.info-drawer kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  margin-right: 4px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.16);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 10px;
+}
+.info-drawer kbd.kbd-gold {
+  background: rgba(251, 191, 36, 0.25);
+  color: #fcd34d;
+}
+.info-drawer kbd.kbd-jump {
+  background: rgba(52, 211, 153, 0.25);
+  color: #6ee7b7;
+}
+
+.info-tip {
+  font-size: 11px;
+  line-height: 1.45;
+  color: #cbd5e1;
+  background: rgba(30, 41, 59, 0.55);
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+
 /* ---------- Center Status Banner ---------- */
 .status-banner {
   position: fixed;
-  top: 33%;
+  top: 18%;
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 30;
@@ -248,15 +379,18 @@ html, body {
 }
 
 .status-banner-text {
-  padding: 10px 24px;
-  border-radius: 16px;
-  background: rgba(15, 23, 42, 0.88);
+  padding: 7px 18px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.22);
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 800;
   letter-spacing: 0.04em;
   color: #fcd34d;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  max-width: 90vw;
+  white-space: normal;
+  line-height: 1.2;
 }
 
 @keyframes popFade {
@@ -269,12 +403,39 @@ html, body {
   animation: popFade 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+/* ---------- Floating Hint Badges ---------- */
+.hud-hints {
+  position: fixed;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.hint-badge {
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hint-drop {
+  color: #fda4af;
+  border-color: rgba(251, 113, 133, 0.45);
+}
+
 /* ---------- Bottom Controls ---------- */
 .hud-bottom {
   position: fixed;
-  bottom: 12px;
-  left: 12px;
-  right: 12px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
   z-index: 20;
   display: flex;
   align-items: flex-end;
@@ -283,36 +444,7 @@ html, body {
   pointer-events: none;
 }
 
-.legend {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  font-size: 12px;
-  color: #e2e8f0;
-}
-
-.legend kbd {
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.16);
-  font-family: inherit;
-  font-weight: 700;
-  font-size: 11px;
-}
-
-.legend kbd.kbd-gold {
-  background: rgba(251, 191, 36, 0.25);
-  color: #fcd34d;
-}
-
-.legend kbd.kbd-jump {
-  background: rgba(52, 211, 153, 0.25);
-  color: #6ee7b7;
-}
-
-.action-group {
+.action-cluster {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -320,20 +452,14 @@ html, body {
   pointer-events: auto;
 }
 
-.hint-badge {
-  padding: 8px 12px;
-  border-radius: 12px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.hint-drop {
-  color: #fda4af;
-  border-color: rgba(251, 113, 133, 0.45);
+.mobile-action-row {
+  display: none;
+  align-items: center;
+  gap: 8px;
 }
 
 .btn-special {
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(51, 65, 85, 0.85);
   color: #cbd5e1;
   font-size: 13px;
@@ -341,6 +467,7 @@ html, body {
   padding: 10px 16px;
   border-radius: 16px;
   cursor: pointer;
+  white-space: nowrap;
   transition: transform 0.12s, background 0.15s;
 }
 
@@ -356,11 +483,12 @@ html, body {
   50% { box-shadow: 0 0 18px 4px rgba(250, 204, 21, 0.78); transform: scale(1.04); }
 }
 
-/* Mobile D-pad & Action Buttons (shown only on small screens) */
+/* Mobile D-pad (diamond grid) */
 .mobile-dpad {
   display: none;
   grid-template-columns: repeat(3, 44px);
-  gap: 6px;
+  grid-template-rows: repeat(2, 44px);
+  gap: 4px;
   pointer-events: auto;
 }
 
@@ -368,6 +496,7 @@ html, body {
   width: 44px;
   height: 44px;
   border-radius: 12px;
+  background: rgba(15, 23, 42, 0.62);
   font-size: 15px;
   font-weight: 800;
   display: flex;
@@ -376,39 +505,41 @@ html, body {
   cursor: pointer;
 }
 .dpad-btn:active {
-  background: rgba(14, 165, 233, 0.65);
+  background: rgba(14, 165, 233, 0.72);
 }
 
 .btn-jump-mobile {
-  display: none;
   border: none;
-  background: #10b981;
+  background: rgba(16, 185, 129, 0.9);
   color: #022c22;
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 800;
-  padding: 12px 14px;
-  border-radius: 16px;
-  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.35);
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.35);
   cursor: pointer;
 }
 .btn-jump-mobile:active {
   background: #34d399;
+  transform: scale(0.94);
 }
 
 .btn-kick-mobile {
-  display: none;
   border: none;
-  background: #0ea5e9;
+  background: rgba(14, 165, 233, 0.92);
   color: #ffffff;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 800;
-  padding: 12px 16px;
-  border-radius: 16px;
-  box-shadow: 0 8px 20px rgba(14, 165, 233, 0.35);
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  box-shadow: 0 6px 16px rgba(14, 165, 233, 0.4);
   cursor: pointer;
 }
 .btn-kick-mobile:active {
   background: #38bdf8;
+  transform: scale(0.94);
 }
 
 /* ---------- Start / Match Over Overlay ---------- */
@@ -427,7 +558,7 @@ html, body {
 .overlay-card {
   max-width: 430px;
   width: 100%;
-  padding: 28px;
+  padding: 24px;
   border-radius: 24px;
   text-align: center;
 }
@@ -447,14 +578,14 @@ html, body {
 
 .overlay-title {
   margin: 0 0 10px;
-  font-size: 32px;
+  font-size: 30px;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
 
 .overlay-subtitle {
-  margin: 0 0 22px;
-  font-size: 14px;
+  margin: 0 0 20px;
+  font-size: 13px;
   line-height: 1.55;
   color: #cbd5e1;
 }
@@ -474,29 +605,133 @@ html, body {
 .btn-play:hover { background: #38bdf8; }
 .btn-play:active { transform: scale(0.95); }
 
-/* ---------- Responsive: Mobile / Small Screens ---------- */
-@media (max-width: 640px) {
-  .scoreboard {
-    gap: 8px;
-    padding: 6px 10px;
-  }
-  .score-num {
-    font-size: 20px;
-  }
+/* ---------- Mobile & Touch Layout (Portrait + Landscape Phones!) ---------- */
+@media (max-width: 960px), (max-height: 520px), (hover: none) and (pointer: coarse) {
   .desktop-only {
     display: none !important;
   }
-  .legend {
+
+  .hud-top {
+    gap: 4px;
+  }
+
+  .scoreboard {
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 12px;
+  }
+
+  .team-label {
     display: none;
   }
+
+  .score-num {
+    font-size: 17px;
+  }
+
+  .divider {
+    height: 18px;
+  }
+
+  .stat-label {
+    font-size: 8px;
+  }
+
+  .stat-value {
+    font-size: 10px;
+  }
+
+  .power-group {
+    min-width: 58px;
+  }
+  .power-label {
+    display: none;
+  }
+  .power-pct {
+    font-size: 8px;
+    width: 24px;
+  }
+
+  .hud-controls {
+    gap: 4px;
+  }
+
+  .hud-btn {
+    padding: 5px 7px;
+    font-size: 10px;
+    border-radius: 9px;
+  }
+
+  /* Move left info handle higher on phones so it doesn't touch D-pad */
+  .info-tab-handle {
+    top: 30%;
+    padding: 8px 5px;
+    font-size: 10px;
+  }
+
+  .status-banner {
+    top: 15%;
+  }
+  .status-banner-text {
+    font-size: 18px;
+    padding: 5px 14px;
+  }
+
+  /* Put serve/anti-drop hints cleanly above the bottom action cluster */
+  .hud-hints {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 124px);
+  }
+
   .mobile-dpad {
     display: grid;
   }
-  .btn-jump-mobile,
-  .btn-kick-mobile {
-    display: inline-block;
+
+  /* Right arcade triangle: LIPAT on top, LOMPAT + SEPAK neatly underneath */
+  .action-cluster {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
   }
-  .status-banner-text {
-    font-size: 22px;
+
+  .btn-special {
+    font-size: 11px;
+    padding: 6px 12px;
+    border-radius: 999px;
+  }
+
+  .mobile-action-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+  }
+}
+
+/* Extra-tight portrait phones (<= 420px wide) */
+@media (max-width: 420px) {
+  .mobile-dpad {
+    grid-template-columns: repeat(3, 40px);
+    grid-template-rows: repeat(2, 40px);
+    gap: 4px;
+  }
+  .dpad-btn {
+    width: 40px;
+    height: 40px;
+    font-size: 14px;
+  }
+  .btn-jump-mobile {
+    width: 54px;
+    height: 54px;
+    font-size: 10px;
+  }
+  .btn-kick-mobile {
+    width: 58px;
+    height: 58px;
+    font-size: 11px;
+  }
+  .power-track {
+    width: 30px;
+  }
+  .power-group {
+    min-width: 48px;
   }
 }

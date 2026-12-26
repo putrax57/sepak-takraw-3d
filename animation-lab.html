@@ -267,11 +267,12 @@
         <button id="btn-cam-front" class="btn">Front</button>
         <button id="btn-cam-3q" class="btn active">3/4</button>
         <button id="btn-team" class="btn">Team: Blue</button>
+        <button id="btn-debug" class="btn">Debug: OFF</button>
         <a href="./sepak-takraw-3d.html" class="btn btn-primary">← Game</a>
       </div>
     </div>
 
-    <div class="cam-hint">Drag: Pusing 360° • Wheel / Pinch: Zoom</div>
+    <div id="cam-hint" class="cam-hint">Drag: Pusing 360° • Wheel / Pinch: Zoom</div>
 
     <!-- Control Panel -->
     <aside class="sidebar">
@@ -484,6 +485,72 @@
     hitRing.visible = false;
     scene.add(hitRing);
 
+    // --- DEBUG COLLISION VISUALIZER (Color-coded 3D colliders) ---
+    let debugMode = false;
+    const debugMeshes = [];
+
+    function makeDebugVolume(geo, colorHex, fillOpacity = 0.24, wireOpacity = 0.90) {
+      const grp = new THREE.Group();
+      const fill = new THREE.Mesh(
+        geo,
+        new THREE.MeshBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: fillOpacity,
+          depthWrite: false
+        })
+      );
+      const wire = new THREE.Mesh(
+        geo,
+        new THREE.MeshBasicMaterial({
+          color: colorHex,
+          wireframe: true,
+          transparent: true,
+          opacity: wireOpacity,
+          depthWrite: false
+        })
+      );
+      grp.add(fill, wire);
+      grp.visible = debugMode;
+      return grp;
+    }
+
+    // Yellow Ball Collision Sphere (radius = BALL_RADIUS = 0.08m)
+    const ballDebugMesh = makeDebugVolume(new THREE.SphereGeometry(BALL_RADIUS * 1.03, 14, 10), 0xfacc15, 0.18, 0.95);
+    refBall.add(ballDebugMesh);
+
+    function attachDebugColliders(rigObj) {
+      debugMeshes.length = 0;
+      debugMeshes.push(ballDebugMesh);
+
+      // Green Shoe OBBs (exact 0.085 x 0.048 x 0.17m box)
+      const shoeGeo = new THREE.BoxGeometry(0.085, 0.048, 0.17);
+      [rigObj.rightLeg.ankle, rigObj.leftLeg.ankle].forEach((ankle) => {
+        const m = makeDebugVolume(shoeGeo, 0x22c55e, 0.28, 0.95);
+        m.position.set(0, -0.018, 0.055);
+        ankle.add(m);
+        debugMeshes.push(m);
+      });
+
+      // Cyan Shin Capsules (radius = 0.042m, length = 0.31m)
+      const shinGeo = new THREE.CapsuleGeometry(0.042, 0.31, 6, 12);
+      [rigObj.rightLeg.knee, rigObj.leftLeg.knee].forEach((knee) => {
+        const m = makeDebugVolume(shinGeo, 0x38bdf8, 0.22, 0.80);
+        m.position.set(0, -0.155, 0);
+        knee.add(m);
+        debugMeshes.push(m);
+      });
+
+      // Pink/Magenta Head Sphere (radius = 0.14m)
+      if (rigObj.bodyPivot) {
+        const headGeo = new THREE.SphereGeometry(0.14, 16, 12);
+        const m = makeDebugVolume(headGeo, 0xf472b6, 0.20, 0.85);
+        m.position.set(0, 0.59, 0);
+        rigObj.bodyPivot.add(m);
+        debugMeshes.push(m);
+      }
+    }
+
     // --- MATCHSTICK INSTANCE ---
     let team = 'blue';
     let player = createMatchstickRig(team, 'striker');
@@ -493,6 +560,7 @@
     player.actionDuration = 0.3;
     player.kickAnim = 0;
     player.walkPhase = 0;
+    attachDebugColliders(player);
     scene.add(player.root);
 
     function rebuildPlayer() {
@@ -504,6 +572,7 @@
       player.actionDuration = 0.3;
       player.kickAnim = 0;
       player.walkPhase = 0;
+      attachDebugColliders(player);
       scene.add(player.root);
     }
 
@@ -1055,6 +1124,18 @@
       btnTeam.textContent = team === 'blue' ? 'Team: Blue' : 'Team: Red';
       rebuildPlayer();
       applyCurrentPose();
+    });
+
+    const btnDebug = document.getElementById('btn-debug');
+    const camHint = document.getElementById('cam-hint');
+    btnDebug.addEventListener('click', () => {
+      debugMode = !debugMode;
+      btnDebug.textContent = debugMode ? 'Debug: ON' : 'Debug: OFF';
+      btnDebug.classList.toggle('active', debugMode);
+      debugMeshes.forEach((m) => { m.visible = debugMode; });
+      camHint.innerHTML = debugMode
+        ? '<span style="color:#4ade80;">■ Shoe</span> • <span style="color:#38bdf8;">■ Shin</span> • <span style="color:#f472b6;">■ Head</span> • <span style="color:#facc15;">■ Ball</span>'
+        : 'Drag: Pusing 360° • Wheel / Pinch: Zoom';
     });
 
     // Resize handler

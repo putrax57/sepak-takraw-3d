@@ -326,6 +326,12 @@
           <button id="btn-jump" class="btn">Jump: AUTO</button>
         </div>
 
+        <div class="row">
+          <button id="btn-ball-mode" class="btn active">Ball: DROP</button>
+          <button id="btn-drop-now" class="btn">Drop Now</button>
+          <span id="ball-status" style="font-size:11px;font-weight:700;color:#7dd3fc;margin-left:auto;font-variant-numeric:tabular-nums;">FALLING</span>
+        </div>
+
         <div class="slider-item" style="margin-top:8px;">
           <div class="slider-head">
             <span>Playback Speed</span>
@@ -450,14 +456,33 @@
     const arrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0.015, 0.35), 0.7, 0x38bdf8, 0.16, 0.10);
     scene.add(arrow);
 
-    // Reference rattan ball for visualizing kick/head reach
-    const refBall = new THREE.Mesh(
-      new THREE.SphereGeometry(0.08, 16, 16),
-      new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.45 })
-    );
-    refBall.position.set(-0.12, 0.95, 0.55);
+    // Reference / falling rattan ball for visualizing real foot/head collision
+    const BALL_RADIUS = 0.08;
+    const refBallMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.45 });
+    const refBall = new THREE.Mesh(new THREE.SphereGeometry(BALL_RADIUS, 16, 16), refBallMat);
+    refBall.position.set(0, 0.62, 0.39);
     refBall.castShadow = true;
     scene.add(refBall);
+
+    // Subtle ground shadow directly underneath the ball
+    const ballShadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.10, 18),
+      new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: 0.42 })
+    );
+    ballShadow.rotation.x = -Math.PI / 2;
+    ballShadow.position.y = 0.012;
+    scene.add(ballShadow);
+
+    // Brief green contact ring flashed at exact 3D impact point when foot/head hits ball
+    const hitRingMat = new THREE.MeshBasicMaterial({
+      color: 0x4ade80,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0
+    });
+    const hitRing = new THREE.Mesh(new THREE.RingGeometry(0.09, 0.14, 24), hitRingMat);
+    hitRing.visible = false;
+    scene.add(hitRing);
 
     // --- MATCHSTICK INSTANCE ---
     let team = 'blue';
@@ -569,6 +594,7 @@
     let playing = true;
     let loop = true;
     let jumpMode = 'auto'; // 'auto' | 'off'
+    let ballMode = 'drop'; // 'drop' | 'static'
     let speed = 0.5;
     let phase = 0;
 
@@ -583,6 +609,9 @@
     const btnPlay = document.getElementById('btn-play');
     const btnLoop = document.getElementById('btn-loop');
     const btnJump = document.getElementById('btn-jump');
+    const btnBallMode = document.getElementById('btn-ball-mode');
+    const btnDropNow = document.getElementById('btn-drop-now');
+    const ballStatus = document.getElementById('ball-status');
     const btnReset = document.getElementById('btn-reset');
     const btnCopy = document.getElementById('btn-copy');
     const btnTeam = document.getElementById('btn-team');
@@ -653,12 +682,205 @@
       sineDot.setAttribute('cy', (64 - snap * 48).toFixed(1));
     }
 
+    // --- FALLING BALL COLLISION TEST ---
+    const LAB_GRAVITY = -10.0;
+    const FLOOR_RESTITUTION = 0.58;
+    const FLOOR_FRICTION = 0.84;
+    const RESPAWN_DELAY_SEC = 2.0;
+
+    const dropBall = {
+      vel: new THREE.Vector3(),
+      hitFloor: false,
+      respawnTimer: 0,
+      hitCooldown: 0,
+      flashTimer: 0,
+      ringTimer: 0,
+      lastHitLabel: ''
+    };
+
+    const _vPart = new THREE.Vector3();
+    const _vPart2 = new THREE.Vector3();
+    const _vNormal = new THREE.Vector3();
+
+    function getStaticBallPos() {
+      if (currentAction === 'heading') return { x: 0, y: 1.55 + player.rig.position.y * 0.4, z: 0.25, dropY: 3.10 };
+      if (currentAction === 'block') return { x: 0, y: 1.2 + player.rig.position.y * 0.6, z: 0.35, dropY: 2.95 };
+      if (currentAction === 'roll_spike') return { x: -0.28, y: 2.50, z: 0.04, dropY: 3.55 };
+      if (currentAction === 'serve_kick') return { x: -0.09, y: 0.22, z: -0.18, dropY: 2.55 };
+      return { x: 0.0, y: 0.62, z: 0.39, dropY: 2.70 };
+    }
+
+    function updateBallShadow() {
+      ballShadow.position.set(refBall.position.x, 0.012, refBall.position.z);
+      const s = THREE.MathUtils.clamp(1.15 - refBall.position.y * 0.22, 0.35, 1.15);
+      ballShadow.scale.set(s, s, 1);
+    }
+
+    function spawnDropBall() {
+      const targetPos = getStaticBallPos();
+      refBall.position.set(targetPos.x, targetPos.dropY, targetPos.z);
+      dropBall.vel.set(0, 0, 0);
+      dropBall.hitFloor = false;
+      dropBall.respawnTimer = 0;
+      dropBall.hitCooldown = 0;
+      dropBall.flashTimer = 0;
+      dropBall.lastHitLabel = '';
+      refBallMat.color.setHex(0xfbbf24);
+      ballStatus.textContent = 'FALLING';
+      ballStatus.style.color = '#7dd3fc';
+      updateBallShadow();
+    }
+
     function updateRefBall() {
-      if (currentAction === 'heading') refBall.position.set(0, 1.55 + player.rig.position.y * 0.4, 0.25);
-      else if (currentAction === 'block') refBall.position.set(0, 1.2 + player.rig.position.y * 0.6, 0.35);
-      else if (currentAction === 'roll_spike') refBall.position.set(-0.28, 2.50, 0.04);
-      else if (currentAction === 'serve_kick') refBall.position.set(-0.09, 0.22, -0.18);
-      else refBall.position.set(0.0, 0.62, 0.39);
+      if (ballMode === 'static') {
+        const t = getStaticBallPos();
+        refBall.position.set(t.x, t.y, t.z);
+        refBallMat.color.setHex(0xfbbf24);
+        hitRing.visible = false;
+        ballStatus.textContent = 'STATIC';
+        ballStatus.style.color = '#94a3b8';
+        updateBallShadow();
+      }
+    }
+
+    // Real 3D distance check against actual foot, shin, and head world positions
+    function checkRealBodyCollision() {
+      if (dropBall.hitCooldown > 0 || dropBall.hitFloor) return;
+      player.root.updateMatrixWorld(true);
+
+      const colliders = [];
+
+      // Right Foot (shoe/instep center in rightLeg.ankle local space)
+      _vPart.set(0, -0.018, 0.055);
+      player.rightLeg.ankle.localToWorld(_vPart);
+      colliders.push({ name: 'R-FOOT', pos: _vPart.clone(), radius: 0.105 });
+
+      // Right Shin midpoint
+      player.rightLeg.knee.getWorldPosition(_vPart);
+      player.rightLeg.ankle.getWorldPosition(_vPart2);
+      colliders.push({ name: 'R-SHIN', pos: _vPart.clone().lerp(_vPart2, 0.5), radius: 0.065 });
+
+      // Left Foot (shoe/instep center in leftLeg.ankle local space)
+      _vPart.set(0, -0.018, 0.055);
+      player.leftLeg.ankle.localToWorld(_vPart);
+      colliders.push({ name: 'L-FOOT', pos: _vPart.clone(), radius: 0.105 });
+
+      // Head center (y = 1.44 in body => y = 0.59 in bodyPivot)
+      if (player.bodyPivot) {
+        _vPart.set(0, 0.59, 0);
+        player.bodyPivot.localToWorld(_vPart);
+        colliders.push({ name: 'HEAD', pos: _vPart.clone(), radius: 0.145 });
+      }
+
+      let best = null;
+      let bestDist = Infinity;
+      for (const c of colliders) {
+        const d = refBall.position.distanceTo(c.pos);
+        if (d <= BALL_RADIUS + c.radius && d < bestDist) {
+          bestDist = d;
+          best = c;
+        }
+      }
+
+      if (!best) return;
+
+      // Genuine 3D contact! Push ball out of collider and bounce cleanly
+      _vNormal.subVectors(refBall.position, best.pos);
+      if (_vNormal.lengthSq() < 1e-5) _vNormal.set(0, 1, 0.3);
+      _vNormal.normalize();
+      refBall.position.copy(best.pos).addScaledVector(_vNormal, BALL_RADIUS + best.radius + 0.005);
+
+      if (currentAction === 'roll_spike') {
+        dropBall.vel.set(_vNormal.x * 1.2, 1.8, 4.4);
+      } else if (best.name === 'HEAD') {
+        dropBall.vel.set(_vNormal.x * 1.2, Math.max(3.8, Math.abs(dropBall.vel.y) * 0.72 + 1.8), 1.6);
+      } else {
+        dropBall.vel.set(
+          _vNormal.x * 1.1,
+          Math.max(4.4, Math.abs(dropBall.vel.y) * 0.78 + 2.2),
+          Math.max(0.7, _vNormal.z * 1.6)
+        );
+      }
+
+      dropBall.hitCooldown = 0.28;
+      dropBall.flashTimer = 0.32;
+      dropBall.ringTimer = 0.45;
+      dropBall.lastHitLabel = `HIT ${best.name}! (${Math.round(bestDist * 100)}cm)`;
+
+      refBallMat.color.setHex(0x4ade80);
+      hitRing.position.copy(refBall.position);
+      hitRing.lookAt(camera.position);
+      hitRing.scale.set(1, 1, 1);
+      hitRing.visible = true;
+      hitRingMat.opacity = 0.95;
+
+      ballStatus.textContent = dropBall.lastHitLabel;
+      ballStatus.style.color = '#4ade80';
+    }
+
+    function updateDropBall(realDt) {
+      if (ballMode !== 'drop') return;
+
+      // Visual hit ring & flash decay (real time)
+      if (dropBall.flashTimer > 0) {
+        dropBall.flashTimer = Math.max(0, dropBall.flashTimer - realDt);
+        if (dropBall.flashTimer === 0) refBallMat.color.setHex(0xfbbf24);
+      }
+      if (dropBall.ringTimer > 0) {
+        dropBall.ringTimer = Math.max(0, dropBall.ringTimer - realDt);
+        const t = 1 - dropBall.ringTimer / 0.45;
+        hitRing.scale.setScalar(1 + t * 1.6);
+        hitRingMat.opacity = (1 - t) * 0.9;
+        hitRing.lookAt(camera.position);
+        if (dropBall.ringTimer === 0) hitRing.visible = false;
+      }
+
+      if (!playing) return;
+
+      const simDt = realDt * speed;
+      if (dropBall.hitCooldown > 0) dropBall.hitCooldown = Math.max(0, dropBall.hitCooldown - simDt);
+
+      // Integrate gravity & motion
+      dropBall.vel.y += LAB_GRAVITY * simDt;
+      refBall.position.addScaledVector(dropBall.vel, simDt);
+      refBall.rotation.x += dropBall.vel.z * simDt * 2.0;
+      refBall.rotation.z -= dropBall.vel.x * simDt * 2.0;
+
+      // Check real 3D foot/shin/head collision BEFORE floor check
+      checkRealBodyCollision();
+
+      // Floor collision & realistic bounce
+      if (refBall.position.y <= BALL_RADIUS) {
+        refBall.position.y = BALL_RADIUS;
+        if (!dropBall.hitFloor) {
+          dropBall.hitFloor = true;
+          dropBall.respawnTimer = RESPAWN_DELAY_SEC;
+        }
+        if (Math.abs(dropBall.vel.y) > 0.35) {
+          dropBall.vel.y = -dropBall.vel.y * FLOOR_RESTITUTION;
+          dropBall.vel.x *= FLOOR_FRICTION;
+          dropBall.vel.z *= FLOOR_FRICTION;
+        } else {
+          dropBall.vel.y = 0;
+          dropBall.vel.x *= Math.pow(0.18, simDt);
+          dropBall.vel.z *= Math.pow(0.18, simDt);
+        }
+      }
+
+      // 2-second countdown after hitting the floor, then drop a new ball
+      if (dropBall.hitFloor) {
+        dropBall.respawnTimer = Math.max(0, dropBall.respawnTimer - realDt);
+        ballStatus.textContent = `FLOOR • ${dropBall.respawnTimer.toFixed(1)}s`;
+        ballStatus.style.color = '#fbbf24';
+        if (dropBall.respawnTimer <= 0) {
+          spawnDropBall();
+        }
+      } else if (dropBall.flashTimer <= 0 && !dropBall.lastHitLabel) {
+        ballStatus.textContent = 'FALLING';
+        ballStatus.style.color = '#7dd3fc';
+      }
+
+      updateBallShadow();
     }
 
     function applyCurrentPose() {
@@ -702,6 +924,7 @@
         updateCam();
         renderSliders();
         applyCurrentPose();
+        if (ballMode === 'drop') spawnDropBall();
       });
     });
 
@@ -733,6 +956,23 @@
       jumpMode = jumpMode === 'auto' ? 'off' : 'auto';
       btnJump.textContent = jumpMode === 'auto' ? 'Jump: AUTO' : 'Jump: OFF';
       applyCurrentPose();
+    });
+
+    btnBallMode.addEventListener('click', () => {
+      ballMode = ballMode === 'drop' ? 'static' : 'drop';
+      btnBallMode.textContent = ballMode === 'drop' ? 'Ball: DROP' : 'Ball: STATIC';
+      btnBallMode.classList.toggle('active', ballMode === 'drop');
+      if (ballMode === 'drop') spawnDropBall();
+      else updateRefBall();
+    });
+
+    btnDropNow.addEventListener('click', () => {
+      if (ballMode !== 'drop') {
+        ballMode = 'drop';
+        btnBallMode.textContent = 'Ball: DROP';
+        btnBallMode.classList.add('active');
+      }
+      spawnDropBall();
     });
 
     speedSlider.addEventListener('input', () => {
@@ -782,6 +1022,7 @@
 
     renderSliders();
     applyCurrentPose();
+    spawnDropBall();
 
     const clock = new THREE.Clock();
     function animate() {
@@ -806,6 +1047,7 @@
         applyCurrentPose();
       }
 
+      updateDropBall(dt);
       renderer.render(scene, camera);
     }
     animate();

@@ -885,11 +885,15 @@
         p.activeRing.visible = (p.team === 'blue' && p.role === game.controlledRole);
       });
 
-      const showServeHint =
-        (game.state === 'serve_wait' || game.state === 'serve_toss') &&
-        game.servingTeam === 'blue' &&
-        game.controlledRole === 'tekong';
-      ui.serveHint.classList.toggle('hidden', !showServeHint);
+      const isBlueServe = game.servingTeam === 'blue';
+      const showFeederThrowHint = isBlueServe && game.state === 'serve_wait' && game.controlledRole === 'feeder';
+      const showTekongServeHint = isBlueServe && (game.state === 'serve_wait' || game.state === 'serve_toss') && game.controlledRole === 'tekong';
+      if (showFeederThrowHint) {
+        ui.serveHint.textContent = 'Tekan SPACE untuk Baling (W=Tinggi / S=Rendah)';
+      } else if (showTekongServeHint) {
+        ui.serveHint.textContent = 'Tekan SPACE untuk Servis!';
+      }
+      ui.serveHint.classList.toggle('hidden', !(showFeederThrowHint || showTekongServeHint));
       ui.antiDropBadge.classList.toggle('hidden', !game.redAntiDropActive);
     }
 
@@ -1221,10 +1225,33 @@
       }
     }
 
+    // Toss serve ball slightly IN FRONT of Tekong's service circle so Tekong stays planted
+    function tossServeBall(heightMode = 'normal') {
+      const tekong = getPlayer(game.servingTeam, 'tekong');
+      const forwardDir = game.servingTeam === 'blue' ? -1 : 1; // Blue faces -Z, Red faces +Z
+      const targetZ = tekong.pos.z + forwardDir * CONFIG.ASSIST.OFFSET_BACK_Z;
+      const targetY = heightMode === 'high' ? 1.42 : (heightMode === 'low' ? 1.00 : 1.24);
+      const flightTime = heightMode === 'high' ? 0.98 : (heightMode === 'low' ? 0.70 : 0.82);
+
+      _v1.set(tekong.pos.x, targetY, targetZ);
+      computeArcVelocity(ball.pos, _v1, flightTime, ball.vel);
+      game.state = 'serve_toss';
+      if (heightMode === 'high') showBanner('LAMBUNG TINGGI!', 0.65);
+      else if (heightMode === 'low') showBanner('LAMBUNG RENDAH!', 0.65);
+      updateHUD();
+    }
+
     function triggerUserAction() {
       if (game.state === 'menu' || game.state === 'match_over') return;
       const user = getPlayer('blue', game.controlledRole);
       const hb = CONFIG.HITBOX;
+
+      // Manual Feeder throw when user controls Feeder during Blue serve
+      if (game.state === 'serve_wait' && game.servingTeam === 'blue' && game.controlledRole === 'feeder') {
+        const mode = (keys['KeyW'] || keys['ArrowUp']) ? 'high' : ((keys['KeyS'] || keys['ArrowDown']) ? 'low' : 'normal');
+        tossServeBall(mode);
+        return;
+      }
 
       if (game.state === 'serve_toss' && game.servingTeam === 'blue' && game.controlledRole === 'tekong') {
         _v1.set(user.pos.x, user.rig.position.y + 1.0, user.pos.z);
@@ -1635,13 +1662,15 @@
 
     function stepBallAndRules(dt) {
       if (game.state === 'serve_wait') {
-        game.stateTimer -= dt;
-        if (game.stateTimer <= 0) {
-          const tekong = getPlayer(game.servingTeam, 'tekong');
-          _v1.set(tekong.pos.x, 1.38, tekong.pos.z);
-          computeArcVelocity(ball.pos, _v1, 0.82, ball.vel);
-          game.state = 'serve_toss';
-          updateHUD();
+        const feeder = getPlayer(game.servingTeam, 'feeder');
+        ball.pos.set(feeder.pos.x, 1.15, feeder.pos.z);
+
+        const waitManualFeeder = (game.servingTeam === 'blue' && game.controlledRole === 'feeder');
+        if (!waitManualFeeder) {
+          game.stateTimer -= dt;
+          if (game.stateTimer <= 0) {
+            tossServeBall('normal');
+          }
         }
       } else if (game.state === 'serve_toss') {
         ball.vel.y += CONFIG.GRAVITY * dt;

@@ -743,52 +743,94 @@
       }
     }
 
-    // Real 3D distance check against actual foot, shin, and head world positions
+    // Exact 3D surface collision matched 1:1 to the visual meshes in matchstick-anim.js:
+    // - Shoe OBB: BoxGeometry(0.085, 0.048, 0.17) centered at (0, -0.018, 0.055) in ankle space
+    // - Shin Capsule: knee -> ankle segment, radius = 0.042m
+    // - Head Sphere: radius = 0.14m
+    const _vLocal = new THREE.Vector3();
+    const _vClosest = new THREE.Vector3();
+    const _vSeg = new THREE.Vector3();
+
+    function checkShoeOBB(ankleGroup, name, best) {
+      _vLocal.copy(refBall.position);
+      ankleGroup.worldToLocal(_vLocal);
+
+      // Exact shoe mesh bounds in ankle local space (half-extents: 0.0425, 0.024, 0.085)
+      _vClosest.set(
+        THREE.MathUtils.clamp(_vLocal.x, -0.0425, 0.0425),
+        THREE.MathUtils.clamp(_vLocal.y, -0.042, 0.006),
+        THREE.MathUtils.clamp(_vLocal.z, -0.030, 0.140)
+      );
+      ankleGroup.localToWorld(_vClosest);
+
+      const gap = refBall.position.distanceTo(_vClosest) - BALL_RADIUS;
+      if (gap <= 0 && gap < best.gap) {
+        best.gap = gap;
+        best.name = name;
+        best.contactPoint.copy(_vClosest);
+      }
+    }
+
+    function checkShinCapsule(kneeGroup, ankleGroup, name, best) {
+      kneeGroup.getWorldPosition(_vPart);
+      ankleGroup.getWorldPosition(_vPart2);
+      _vSeg.subVectors(_vPart2, _vPart);
+      const segLenSq = _vSeg.lengthSq();
+      const t = segLenSq > 1e-6
+        ? THREE.MathUtils.clamp(_vLocal.subVectors(refBall.position, _vPart).dot(_vSeg) / segLenSq, 0, 1)
+        : 0;
+      _vClosest.copy(_vPart).addScaledVector(_vSeg, t);
+
+      const shinRadius = 0.042;
+      const dist = refBall.position.distanceTo(_vClosest);
+      const gap = dist - (BALL_RADIUS + shinRadius);
+      if (gap <= 0 && gap < best.gap) {
+        best.gap = gap;
+        best.name = name;
+        // Surface point on shin facing the ball
+        _vNormal.subVectors(refBall.position, _vClosest);
+        if (_vNormal.lengthSq() < 1e-6) _vNormal.set(0, 1, 0);
+        _vNormal.normalize();
+        best.contactPoint.copy(_vClosest).addScaledVector(_vNormal, shinRadius);
+      }
+    }
+
     function checkRealBodyCollision() {
-      if (dropBall.hitCooldown > 0 || dropBall.hitFloor) return;
+      if (dropBall.hitCooldown > 0 || dropBall.hitFloor) return false;
       player.root.updateMatrixWorld(true);
 
-      const colliders = [];
+      const best = { gap: Infinity, name: '', contactPoint: new THREE.Vector3() };
 
-      // Right Foot (shoe/instep center in rightLeg.ankle local space)
-      _vPart.set(0, -0.018, 0.055);
-      player.rightLeg.ankle.localToWorld(_vPart);
-      colliders.push({ name: 'R-FOOT', pos: _vPart.clone(), radius: 0.105 });
+      // 1) Exact Shoe OBBs (zero invisible cushion below/above the 4.8cm sole)
+      checkShoeOBB(player.rightLeg.ankle, 'R-FOOT', best);
+      checkShoeOBB(player.leftLeg.ankle, 'L-FOOT', best);
 
-      // Right Shin midpoint
-      player.rightLeg.knee.getWorldPosition(_vPart);
-      player.rightLeg.ankle.getWorldPosition(_vPart2);
-      colliders.push({ name: 'R-SHIN', pos: _vPart.clone().lerp(_vPart2, 0.5), radius: 0.065 });
+      // 2) Exact Shin Capsules (4.2cm radius)
+      checkShinCapsule(player.rightLeg.knee, player.rightLeg.ankle, 'R-SHIN', best);
+      checkShinCapsule(player.leftLeg.knee, player.leftLeg.ankle, 'L-SHIN', best);
 
-      // Left Foot (shoe/instep center in leftLeg.ankle local space)
-      _vPart.set(0, -0.018, 0.055);
-      player.leftLeg.ankle.localToWorld(_vPart);
-      colliders.push({ name: 'L-FOOT', pos: _vPart.clone(), radius: 0.105 });
-
-      // Head center (y = 1.44 in body => y = 0.59 in bodyPivot)
+      // 3) Exact Head Sphere (14cm radius)
       if (player.bodyPivot) {
         _vPart.set(0, 0.59, 0);
         player.bodyPivot.localToWorld(_vPart);
-        colliders.push({ name: 'HEAD', pos: _vPart.clone(), radius: 0.145 });
-      }
-
-      let best = null;
-      let bestDist = Infinity;
-      for (const c of colliders) {
-        const d = refBall.position.distanceTo(c.pos);
-        if (d <= BALL_RADIUS + c.radius && d < bestDist) {
-          bestDist = d;
-          best = c;
+        const headRadius = 0.14;
+        const dist = refBall.position.distanceTo(_vPart);
+        const gap = dist - (BALL_RADIUS + headRadius);
+        if (gap <= 0 && gap < best.gap) {
+          best.gap = gap;
+          best.name = 'HEAD';
+          _vNormal.subVectors(refBall.position, _vPart).normalize();
+          best.contactPoint.copy(_vPart).addScaledVector(_vNormal, headRadius);
         }
       }
 
-      if (!best) return;
+      if (!best.name) return false;
 
-      // Genuine 3D contact! Push ball out of collider and bounce cleanly
-      _vNormal.subVectors(refBall.position, best.pos);
-      if (_vNormal.lengthSq() < 1e-5) _vNormal.set(0, 1, 0.3);
+      // Exact surface-to-surface contact! Push ball flush to contactPoint + BALL_RADIUS
+      _vNormal.subVectors(refBall.position, best.contactPoint);
+      if (_vNormal.lengthSq() < 1e-6) _vNormal.set(0, 1, 0.25);
       _vNormal.normalize();
-      refBall.position.copy(best.pos).addScaledVector(_vNormal, BALL_RADIUS + best.radius + 0.005);
+      refBall.position.copy(best.contactPoint).addScaledVector(_vNormal, BALL_RADIUS + 0.002);
 
       if (currentAction === 'roll_spike') {
         dropBall.vel.set(_vNormal.x * 1.2, 1.8, 4.4);
@@ -805,10 +847,10 @@
       dropBall.hitCooldown = 0.28;
       dropBall.flashTimer = 0.32;
       dropBall.ringTimer = 0.45;
-      dropBall.lastHitLabel = `HIT ${best.name}! (${Math.round(bestDist * 100)}cm)`;
+      dropBall.lastHitLabel = `HIT ${best.name}!`;
 
       refBallMat.color.setHex(0x4ade80);
-      hitRing.position.copy(refBall.position);
+      hitRing.position.copy(best.contactPoint);
       hitRing.lookAt(camera.position);
       hitRing.scale.set(1, 1, 1);
       hitRing.visible = true;
@@ -816,6 +858,7 @@
 
       ballStatus.textContent = dropBall.lastHitLabel;
       ballStatus.style.color = '#4ade80';
+      return true;
     }
 
     function updateDropBall(realDt) {
@@ -838,32 +881,37 @@
       if (!playing) return;
 
       const simDt = realDt * speed;
-      if (dropBall.hitCooldown > 0) dropBall.hitCooldown = Math.max(0, dropBall.hitCooldown - simDt);
+      const SUBSTEPS = 4;
+      const subDt = simDt / SUBSTEPS;
 
-      // Integrate gravity & motion
-      dropBall.vel.y += LAB_GRAVITY * simDt;
-      refBall.position.addScaledVector(dropBall.vel, simDt);
-      refBall.rotation.x += dropBall.vel.z * simDt * 2.0;
-      refBall.rotation.z -= dropBall.vel.x * simDt * 2.0;
+      for (let step = 0; step < SUBSTEPS; step++) {
+        if (dropBall.hitCooldown > 0) dropBall.hitCooldown = Math.max(0, dropBall.hitCooldown - subDt);
 
-      // Check real 3D foot/shin/head collision BEFORE floor check
-      checkRealBodyCollision();
+        // Integrate gravity & motion in small substeps so thin 4.8cm shoe catches ball flush
+        dropBall.vel.y += LAB_GRAVITY * subDt;
+        refBall.position.addScaledVector(dropBall.vel, subDt);
+        refBall.rotation.x += dropBall.vel.z * subDt * 2.0;
+        refBall.rotation.z -= dropBall.vel.x * subDt * 2.0;
 
-      // Floor collision & realistic bounce
-      if (refBall.position.y <= BALL_RADIUS) {
-        refBall.position.y = BALL_RADIUS;
-        if (!dropBall.hitFloor) {
-          dropBall.hitFloor = true;
-          dropBall.respawnTimer = RESPAWN_DELAY_SEC;
-        }
-        if (Math.abs(dropBall.vel.y) > 0.35) {
-          dropBall.vel.y = -dropBall.vel.y * FLOOR_RESTITUTION;
-          dropBall.vel.x *= FLOOR_FRICTION;
-          dropBall.vel.z *= FLOOR_FRICTION;
-        } else {
-          dropBall.vel.y = 0;
-          dropBall.vel.x *= Math.pow(0.18, simDt);
-          dropBall.vel.z *= Math.pow(0.18, simDt);
+        // Check exact 3D shoe/shin/head surface contact BEFORE floor check
+        checkRealBodyCollision();
+
+        // Floor collision & realistic bounce
+        if (refBall.position.y <= BALL_RADIUS) {
+          refBall.position.y = BALL_RADIUS;
+          if (!dropBall.hitFloor) {
+            dropBall.hitFloor = true;
+            dropBall.respawnTimer = RESPAWN_DELAY_SEC;
+          }
+          if (Math.abs(dropBall.vel.y) > 0.35) {
+            dropBall.vel.y = -dropBall.vel.y * FLOOR_RESTITUTION;
+            dropBall.vel.x *= FLOOR_FRICTION;
+            dropBall.vel.z *= FLOOR_FRICTION;
+          } else {
+            dropBall.vel.y = 0;
+            dropBall.vel.x *= Math.pow(0.18, subDt);
+            dropBall.vel.z *= Math.pow(0.18, subDt);
+          }
         }
       }
 

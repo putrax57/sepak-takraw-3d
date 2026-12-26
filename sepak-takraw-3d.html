@@ -247,6 +247,20 @@
       }
     };
 
+    // Official ISTAF serve starting positions: Tekong in service circle, Feeder & Striker inside net-corner quarter circles (r = 0.90m)
+    const SERVE_POS = {
+      blue: {
+        tekong: new THREE.Vector3(0, 0, 4.25),
+        feeder: new THREE.Vector3(-2.69, 0, 0.42),
+        striker: new THREE.Vector3(2.69, 0, 0.42),
+      },
+      red: {
+        tekong: new THREE.Vector3(0, 0, -4.25),
+        feeder: new THREE.Vector3(2.69, 0, -0.42),
+        striker: new THREE.Vector3(-2.69, 0, -0.42),
+      }
+    };
+
     // Deterministic Pattern Table (Arcade CPU style, zero heavy AI)
     const BOT_CONFIG = {
       easy: {
@@ -853,7 +867,7 @@
     // =========================================================================
     function resetPositionsForServe() {
       players.forEach((p) => {
-        p.pos.copy(p.homePos);
+        p.pos.copy(SERVE_POS[p.team][p.role]);
         p.rig.position.y = 0;
         p.rig.rotation.set(0, 0, 0);
         p.vy = 0;
@@ -1240,6 +1254,10 @@
     // 10. ARCADE BOT CONTROLLER (isActiveChaser + Anti-Drop Formation)
     // =========================================================================
     function getAdjustedHomePos(p, outVec) {
+      if (game.state === 'serve_wait' || game.state === 'serve_toss') {
+        outVec.copy(SERVE_POS[p.team][p.role]);
+        return outVec;
+      }
       outVec.copy(p.homePos);
       // Anti-cheese: when Blue spams drop shots, Red shifts forward to guard the net
       if (p.team === 'red' && game.redAntiDropActive) {
@@ -1414,10 +1432,10 @@
         const snap = Math.sin(phase * Math.PI);
 
         if (p.actionType === 'roll_spike') {
-          // LIPAT GULUNG (360° acrobatic backflip + slight side twist + overhead leg whip!)
-          p.rig.rotation.x = -phase * Math.PI * 2;
-          p.rig.rotation.y = Math.sin(phase * Math.PI) * 0.35;
-          p.rig.rotation.z = Math.sin(phase * Math.PI) * 0.22;
+          // LIPAT GULUNG (360° flip reversed + slight side twist + overhead leg whip!)
+          p.rig.rotation.x = phase * Math.PI * 2;
+          p.rig.rotation.y = -Math.sin(phase * Math.PI) * 0.35;
+          p.rig.rotation.z = -Math.sin(phase * Math.PI) * 0.22;
 
           // 0-30% tuck windup, 30-65% leg snaps straight into ball, 65-100% land tuck
           const rKnee = phase < 0.30
@@ -1565,7 +1583,7 @@
         if (game.stateTimer <= 0) {
           const tekong = getPlayer(game.servingTeam, 'tekong');
           _v1.set(tekong.pos.x, 1.38, tekong.pos.z);
-          computeArcVelocity(ball.pos, _v1, 0.72, ball.vel);
+          computeArcVelocity(ball.pos, _v1, 0.82, ball.vel);
           game.state = 'serve_toss';
           updateHUD();
         }

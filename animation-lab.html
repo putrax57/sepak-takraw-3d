@@ -263,9 +263,9 @@
         <span class="brand">🧪 Matchstick Animation Lab</span>
       </div>
       <div class="top-actions">
-        <button id="btn-cam-side" class="btn active">Side</button>
+        <button id="btn-cam-side" class="btn">Side</button>
         <button id="btn-cam-front" class="btn">Front</button>
-        <button id="btn-cam-3q" class="btn">3/4</button>
+        <button id="btn-cam-3q" class="btn active">3/4</button>
         <button id="btn-team" class="btn">Team: Blue</button>
         <a href="./sepak-takraw-3d.html" class="btn btn-primary">← Game</a>
       </div>
@@ -503,10 +503,10 @@
     document.getElementById('btn-cam-front').addEventListener('click', (e) => setCamPreset('front', e.currentTarget));
     document.getElementById('btn-cam-3q').addEventListener('click', (e) => setCamPreset('3q', e.currentTarget));
 
-    // Set true right-side profile default (-90° because right side is -X!)
-    camYawDeg = -90;
-    camPitchDeg = 12;
-    camDist = 3.8;
+    // Default 3/4 view so both forward lift and sideways knee opening (Sepak Sila) are clearly visible
+    camYawDeg = -38;
+    camPitchDeg = 16;
+    camDist = 3.7;
     updateCam();
 
     const pointers = new Map();
@@ -646,7 +646,7 @@
       else if (currentAction === 'block') refBall.position.set(0, 1.2 + player.rig.position.y * 0.6, 0.35);
       else if (currentAction === 'roll_spike') refBall.position.set(-0.09, 2.05, 0.15);
       else if (currentAction === 'spike' || currentAction === 'serve_kick') refBall.position.set(-0.09, 1.25 + player.rig.position.y * 0.5, 0.55);
-      else refBall.position.set(-0.09, 0.65, 0.52);
+      else refBall.position.set(0.0, 0.62, 0.39);
     }
 
     function applyCurrentPose() {

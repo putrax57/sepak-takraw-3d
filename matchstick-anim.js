@@ -12,22 +12,22 @@ const ease = (curr, target, factor = 0.22) => curr + (target - curr) * factor;
 // Editable default parameters for every matchstick action (angles in radians)
 export const DEFAULT_ANIM_PARAMS = {
   sepak_sila: {
-    duration: 0.30,
-    rigPitch: -0.08,
-    rHipBase: -0.52,
-    rHipSnap: -0.48,
-    rHipYaw: 0.0,   // Turn right knee/foot left-right (Y)
-    rHipRoll: 0.0,  // Swing right leg sideways (Z)
-    rKneeBase: 0.72,
-    rKneeSnap: -0.25,
-    rAnkle: 0.12,
-    lHip: 0.08,
+    duration: 0.34,
+    rigPitch: 0.16,  // Slight forward lean over the ball
+    rHipBase: -0.25,
+    rHipSnap: -1.05, // Lifts thigh up to -1.30 rad at impact
+    rHipYaw: -1.35,  // External hip twist: turns instep flat UP (+Y)
+    rHipRoll: -0.58, // Opens right knee wide to the right (-X)
+    rKneeBase: 0.45,
+    rKneeSnap: 1.25, // Folds shin inward across center to 1.70 rad
+    rAnkle: -0.15,   // Locked flat foot
+    lHip: -0.18,
     lHipYaw: 0.0,
     lHipRoll: 0.0,
-    lKnee: 0.22,
-    lAnkle: -0.08,
-    lArm: -0.45,
-    rArm: 0.42
+    lKnee: 0.34,     // Planted athletic standing knee bend
+    lAnkle: -0.12,
+    lArm: -0.35,
+    rArm: -0.35
   },
   spike: {
     duration: 0.34,
@@ -194,6 +194,8 @@ export function createMatchstickRig(team = 'blue', role = 'striker') {
     const shinLen = 0.31;
 
     const hip = new THREE.Group();
+    // Anatomical hip Euler order: X (lift) -> Z (open sideways) -> Y (twist thigh along femur)
+    hip.rotation.order = 'XZY';
     hip.position.set(xOffset, 0.70, 0);
     hip.add(new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 10), matJoint));
 

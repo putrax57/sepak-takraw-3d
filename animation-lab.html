@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Matchstick Animation Lab — Sepak Takraw 3D</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23fbbf24' stroke='%2392400e' stroke-width='3'/></svg>" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 1fr 330px;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 3D Studio Viewport */
+    .stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    .top-bar {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 344px;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .pill {
+      background: rgba(15, 23, 42, 0.80);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand { color: #fcd34d; letter-spacing: 0.02em; }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .btn {
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(30, 41, 59, 0.88);
+      color: #f1f5f9;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s;
+    }
+    .btn:hover { background: rgba(51, 65, 85, 0.95); }
+    .btn.active {
+      background: #fbbf24;
+      color: #020617;
+      border-color: #fef08a;
+    }
+    .btn-primary {
+      background: #0ea5e9;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+    .btn-primary:hover { background: #38bdf8; }
+
+    .cam-hint {
+      position: fixed;
+      bottom: 10px;
+      left: 10px;
+      z-index: 10;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 11px;
+      color: #cbd5e1;
+      pointer-events: none;
+    }
+
+    /* Right Control Sidebar */
+    .sidebar {
+      background: #0b1220;
+      border-left: 1px solid rgba(255, 255, 255, 0.12);
+      height: 100%;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      touch-action: pan-y;
+    }
+
+    .card {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+
+    .card-title {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .action-btn {
+      padding: 7px 6px;
+      font-size: 11px;
+      text-align: center;
+    }
+
+    /* Live phase/snap graph */
+    .curve-box {
+      width: 100%;
+      height: 76px;
+      background: #020617;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    .metrics {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 6px;
+      color: #e2e8f0;
+    }
+    .metrics strong { color: #fcd34d; }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    .slider-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .slider-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #cbd5e1;
+      font-variant-numeric: tabular-nums;
+    }
+    .slider-head .val {
+      color: #7dd3fc;
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+
+    .note {
+      font-size: 11px;
+      line-height: 1.45;
+      color: #94a3b8;
+    }
+
+    /* Mobile layout: 3D stage top, scrollable controls bottom */
+    @media (max-width: 780px) {
+      .app {
+        grid-template-columns: 1fr;
+        grid-template-rows: 46% 54%;
+      }
+      .top-bar {
+        right: 10px;
+      }
+      .cam-hint {
+        top: 52px;
+        bottom: auto;
+        font-size: 10px;
+        padding: 4px 8px;
+      }
+      .sidebar {
+        border-left: none;
+        border-top: 1px solid rgba(255, 255, 255, 0.14);
+        padding: 10px;
+      }
+      .action-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- 3D Preview Stage -->
+    <div id="stage" class="stage"></div>
+
+    <!-- Top Overlay -->
+    <div class="top-bar">
+      <div class="pill">
+        <span class="brand">🧪 Matchstick Animation Lab</span>
+      </div>
+      <div class="top-actions">
+        <button id="btn-cam-side" class="btn active">Side</button>
+        <button id="btn-cam-front" class="btn">Front</button>
+        <button id="btn-cam-3q" class="btn">3/4</button>
+        <button id="btn-team" class="btn">Team: Blue</button>
+        <a href="./sepak-takraw-3d.html" class="btn btn-primary">← Game</a>
+      </div>
+    </div>
+
+    <div class="cam-hint">Drag: Pusing 360° • Wheel / Pinch: Zoom</div>
+
+    <!-- Control Panel -->
+    <aside class="sidebar">
+      <!-- 1. Select Action -->
+      <div class="card">
+        <div class="card-title">1. Action / Pergerakan</div>
+        <div class="action-grid">
+          <button data-action="sepak_sila" class="btn action-btn active">sepak_sila</button>
+          <button data-action="spike" class="btn action-btn">spike</button>
+          <button data-action="serve_kick" class="btn action-btn">serve_kick</button>
+          <button data-action="roll_spike" class="btn action-btn">roll_spike</button>
+          <button data-action="block" class="btn action-btn">block</button>
+          <button data-action="heading" class="btn action-btn">heading</button>
+          <button data-action="walk" class="btn action-btn">walk</button>
+          <button data-action="idle" class="btn action-btn">idle</button>
+        </div>
+      </div>
+
+      <!-- 2. Phase & Snap Visualizer -->
+      <div class="card">
+        <div class="card-title">
+          <span>2. Phase &amp; Snap Curve</span>
+          <span id="playing-badge" style="color:#4ade80;">PLAYING</span>
+        </div>
+
+        <svg id="curve-svg" class="curve-box" viewBox="0 0 280 76" preserveAspectRatio="none">
+          <!-- baseline & guide lines -->
+          <line x1="12" y1="64" x2="268" y2="64" stroke="#334155" stroke-width="1" />
+          <line x1="140" y1="12" x2="140" y2="64" stroke="#334155" stroke-width="1" stroke-dasharray="3 3" />
+          <!-- sin(phase * PI) curve -->
+          <path id="sine-path" fill="none" stroke="#38bdf8" stroke-width="2.5" />
+          <!-- moving dot -->
+          <circle id="sine-dot" cx="12" cy="64" r="5" fill="#fbbf24" stroke="#ffffff" stroke-width="1.5" />
+          <text x="12" y="73" fill="#64748b" font-size="8">0.0</text>
+          <text x="131" y="73" fill="#64748b" font-size="8">0.5</text>
+          <text x="255" y="73" fill="#64748b" font-size="8">1.0</text>
+          <text x="16" y="16" fill="#7dd3fc" font-size="8">snap = sin(phase × π)</text>
+        </svg>
+
+        <div class="metrics">
+          <span>phase: <strong id="val-phase">0.00</strong></span>
+          <span>snap: <strong id="val-snap">0.00</strong></span>
+          <span>speed: <strong id="val-speed">0.5x</strong></span>
+        </div>
+
+        <div class="slider-item">
+          <input id="phase-scrubber" type="range" min="0" max="1" step="0.01" value="0" />
+        </div>
+
+        <div class="row">
+          <button id="btn-play" class="btn active">Pause</button>
+          <button id="btn-loop" class="btn active">Loop: ON</button>
+          <button id="btn-jump" class="btn">Jump: AUTO</button>
+        </div>
+
+        <div class="slider-item" style="margin-top:8px;">
+          <div class="slider-head">
+            <span>Playback Speed</span>
+            <span id="speed-label" class="val">0.50×</span>
+          </div>
+          <input id="speed-slider" type="range" min="0.1" max="2.0" step="0.05" value="0.5" />
+        </div>
+      </div>
+
+      <!-- 3. Action Parameters -->
+      <div class="card">
+        <div class="card-title">
+          <span>3. Joint Parameters (rad / °)</span>
+          <button id="btn-reset" class="btn" style="padding:3px 8px;font-size:10px;">Reset</button>
+        </div>
+        <div id="slider-container" class="slider-list"></div>
+        <div class="row" style="margin-top:10px;">
+          <button id="btn-copy" class="btn btn-primary" style="flex:1;">Copy JSON Parameters</button>
+        </div>
+      </div>
+
+      <div class="note">
+        Shared library: <code>matchstick-anim.js</code>. Players face <strong>+Z</strong> locally, so true <strong>Right = -X</strong> and <strong>Left = +X</strong>. Positive knee rotation bends backward.
+      </div>
+    </aside>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import {
+      DEFAULT_ANIM_PARAMS,
+      cloneAnimParams,
+      createMatchstickRig,
+      applyActionPose,
+      updateMatchstickAnimation
+    } from './matchstick-anim.js';
+
+    // Slider metadata for every editable parameter
+    const PARAM_META = {
+      duration:   { label: 'Duration (s)',        min: 0.12, max: 1.2,  step: 0.02, isRad: false },
+      spinTurns:  { label: 'Flip Turns (1=360°)', min: -2.0, max: 2.0,  step: 0.25, isRad: false },
+      rigPitch:   { label: 'Torso Pitch (X)',     min: -1.5, max: 1.5,  step: 0.02, isRad: true },
+      rigYaw:     { label: 'Torso Twist (Y)',     min: -2.0, max: 2.0,  step: 0.02, isRad: true },
+      rigRoll:    { label: 'Torso Tilt (Z)',      min: -1.5, max: 1.5,  step: 0.02, isRad: true },
+      rHipBase:   { label: 'R Hip Base',          min: -2.5, max: 1.5,  step: 0.02, isRad: true },
+      rHipSnap:   { label: 'R Hip Snap',          min: -2.0, max: 2.0,  step: 0.02, isRad: true },
+      rHip:       { label: 'R Hip',               min: -2.5, max: 1.5,  step: 0.02, isRad: true },
+      rKneeBase:  { label: 'R Knee Base',         min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
+      rKneeSnap:  { label: 'R Knee Snap',         min: -1.5, max: 2.2,  step: 0.02, isRad: true },
+      rKneeStart: { label: 'R Knee Start',        min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
+      rKneeTuck:  { label: 'R Knee Tuck',         min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
+      rKneeMid:   { label: 'R Knee Mid',          min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
+      rKneeEnd:   { label: 'R Knee End',          min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
+      rKnee:      { label: 'R Knee',              min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
+      rAnkleBase: { label: 'R Ankle Base',        min: -1.0, max: 1.0,  step: 0.02, isRad: true },
+      rAnkleSnap: { label: 'R Ankle Snap',        min: -1.0, max: 1.0,  step: 0.02, isRad: true },
+      rAnkle:     { label: 'R Ankle',             min: -1.0, max: 1.0,  step: 0.02, isRad: true },
+      lHip:       { label: 'L Hip',               min: -2.5, max: 1.5,  step: 0.02, isRad: true },
+      lKnee:      { label: 'L Knee',              min: 0.0,  max: 2.2,  step: 0.02, isRad: true },
+      lAnkle:     { label: 'L Ankle',             min: -1.0, max: 1.0,  step: 0.02, isRad: true },
+      lArm:       { label: 'L Arm (X)',           min: -2.4, max: 2.0,  step: 0.02, isRad: true },
+      rArm:       { label: 'R Arm (X)',           min: -2.4, max: 2.0,  step: 0.02, isRad: true }
+    };
+
+    const JUMP_HEIGHTS = {
+      sepak_sila: 0,
+      serve_kick: 0,
+      spike: 0.9,
+      roll_spike: 1.25,
+      block: 0.85,
+      heading: 0.65,
+      walk: 0,
+      idle: 0
+    };
+
+    // --- THREE.JS STUDIO STAGE ---
+    const stageEl = document.getElementById('stage');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f172a);
+    scene.fog = new THREE.Fog(0x0f172a, 10, 26);
+
+    const camera = new THREE.PerspectiveCamera(44, stageEl.clientWidth / Math.max(1, stageEl.clientHeight), 0.1, 50);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    stageEl.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x1e293b, 1.0));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+    dirLight.position.set(4, 7, 5);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    // Grid floor + shadow catcher
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(16, 16),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+    scene.add(new THREE.GridHelper(10, 20, 0x38bdf8, 0x334155));
+
+    // Simple +Z facing arrow on floor so you always know which way the player faces
+    const arrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0.015, 0.35), 0.7, 0x38bdf8, 0.16, 0.10);
+    scene.add(arrow);
+
+    // Reference rattan ball for visualizing kick/head reach
+    const refBall = new THREE.Mesh(
+      new THREE.SphereGeometry(0.08, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.45 })
+    );
+    refBall.position.set(-0.12, 0.95, 0.55);
+    refBall.castShadow = true;
+    scene.add(refBall);
+
+    // --- MATCHSTICK INSTANCE ---
+    let team = 'blue';
+    let player = createMatchstickRig(team, 'striker');
+    player.activeRing.visible = true;
+    player.actionType = 'none';
+    player.actionTimer = 0;
+    player.actionDuration = 0.3;
+    player.kickAnim = 0;
+    player.walkPhase = 0;
+    scene.add(player.root);
+
+    function rebuildPlayer() {
+      scene.remove(player.root);
+      player = createMatchstickRig(team, 'striker');
+      player.activeRing.visible = true;
+      player.actionType = 'none';
+      player.actionTimer = 0;
+      player.actionDuration = 0.3;
+      player.kickAnim = 0;
+      player.walkPhase = 0;
+      scene.add(player.root);
+    }
+
+    // --- CAMERA ORBIT (Drag 360°, Wheel / Pinch Zoom) ---
+    let camYawDeg = 90;   // default Side view looking at player's right profile
+    let camPitchDeg = 14;
+    let camDist = 3.9;
+    const target = new THREE.Vector3(0, 0.92, 0);
+
+    function updateCam() {
+      const yaw = THREE.MathUtils.degToRad(camYawDeg);
+      const pitch = THREE.MathUtils.degToRad(camPitchDeg);
+      const c = Math.cos(pitch);
+      camera.position.set(
+        target.x + camDist * c * Math.sin(yaw),
+        target.y + camDist * Math.sin(pitch),
+        target.z + camDist * c * Math.cos(yaw)
+      );
+      camera.lookAt(target);
+    }
+
+    function setCamPreset(preset, activeBtn) {
+      document.querySelectorAll('#btn-cam-side, #btn-cam-front, #btn-cam-3q').forEach(b => b.classList.remove('active'));
+      activeBtn.classList.add('active');
+      if (preset === 'side') { camYawDeg = -90; camPitchDeg = 12; camDist = 3.8; }
+      else if (preset === 'front') { camYawDeg = 0; camPitchDeg = 12; camDist = 3.8; }
+      else { camYawDeg = -45; camPitchDeg = 20; camDist = 4.2; }
+      updateCam();
+    }
+
+    document.getElementById('btn-cam-side').addEventListener('click', (e) => setCamPreset('side', e.currentTarget));
+    document.getElementById('btn-cam-front').addEventListener('click', (e) => setCamPreset('front', e.currentTarget));
+    document.getElementById('btn-cam-3q').addEventListener('click', (e) => setCamPreset('3q', e.currentTarget));
+
+    // Set true right-side profile default (-90° because right side is -X!)
+    camYawDeg = -90;
+    camPitchDeg = 12;
+    camDist = 3.8;
+    updateCam();
+
+    const pointers = new Map();
+    let prevPinch = null;
+    let lastPt = null;
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      renderer.domElement.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 1) lastPt = { x: e.clientX, y: e.clientY };
+      if (pointers.size === 2) {
+        const [a, b] = Array.from(pointers.values());
+        prevPinch = Math.hypot(b.x - a.x, b.y - a.y);
+      }
+    });
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 1 && lastPt) {
+        camYawDeg -= (e.clientX - lastPt.x) * 0.55;
+        camPitchDeg = THREE.MathUtils.clamp(camPitchDeg + (e.clientY - lastPt.y) * 0.35, -5, 75);
+        lastPt = { x: e.clientX, y: e.clientY };
+        updateCam();
+      } else if (pointers.size >= 2) {
+        const [a, b] = Array.from(pointers.values());
+        const d = Math.hypot(b.x - a.x, b.y - a.y);
+        if (prevPinch && prevPinch > 10) {
+          camDist = THREE.MathUtils.clamp(camDist * (prevPinch / Math.max(10, d)), 1.9, 8.5);
+          updateCam();
+        }
+        prevPinch = d;
+      }
+    });
+    const endPtr = (e) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size === 0) { lastPt = null; prevPinch = null; }
+    };
+    renderer.domElement.addEventListener('pointerup', endPtr);
+    renderer.domElement.addEventListener('pointercancel', endPtr);
+    renderer.domElement.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.004, 1.9, 8.5);
+      updateCam();
+    }, { passive: false });
+
+    // --- LAB STATE & UI ---
+    const params = cloneAnimParams(DEFAULT_ANIM_PARAMS);
+    let currentAction = 'sepak_sila';
+    let playing = true;
+    let loop = true;
+    let jumpMode = 'auto'; // 'auto' | 'off'
+    let speed = 0.5;
+    let phase = 0;
+
+    const sinePath = document.getElementById('sine-path');
+    const sineDot = document.getElementById('sine-dot');
+    const valPhase = document.getElementById('val-phase');
+    const valSnap = document.getElementById('val-snap');
+    const valSpeed = document.getElementById('val-speed');
+    const playingBadge = document.getElementById('playing-badge');
+    const phaseScrubber = document.getElementById('phase-scrubber');
+    const sliderContainer = document.getElementById('slider-container');
+    const btnPlay = document.getElementById('btn-play');
+    const btnLoop = document.getElementById('btn-loop');
+    const btnJump = document.getElementById('btn-jump');
+    const btnReset = document.getElementById('btn-reset');
+    const btnCopy = document.getElementById('btn-copy');
+    const btnTeam = document.getElementById('btn-team');
+    const speedSlider = document.getElementById('speed-slider');
+    const speedLabel = document.getElementById('speed-label');
+
+    // Prebuild static sin(phase * PI) curve path
+    let dPath = '';
+    for (let i = 0; i <= 40; i++) {
+      const p = i / 40;
+      const x = 12 + p * 256;
+      const y = 64 - Math.sin(p * Math.PI) * 48;
+      dPath += (i === 0 ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(1) + ' ';
+    }
+    sinePath.setAttribute('d', dPath);
+
+    function formatVal(key, v) {
+      const meta = PARAM_META[key];
+      if (!meta || !meta.isRad) return v.toFixed(2);
+      const deg = Math.round(THREE.MathUtils.radToDeg(v));
+      return `${v.toFixed(2)} rad (${deg}°)`;
+    }
+
+    function renderSliders() {
+      sliderContainer.innerHTML = '';
+      const cfg = params[currentAction];
+      if (!cfg) {
+        sliderContainer.innerHTML = `<div class="note">Action <strong>${currentAction}</strong> uses built-in idle/walk cycle from <code>matchstick-anim.js</code>.</div>`;
+        return;
+      }
+
+      Object.keys(cfg).forEach((key) => {
+        const meta = PARAM_META[key] || { label: key, min: -2.5, max: 2.5, step: 0.02, isRad: true };
+        const wrap = document.createElement('div');
+        wrap.className = 'slider-item';
+
+        const head = document.createElement('div');
+        head.className = 'slider-head';
+        const label = document.createElement('span');
+        label.textContent = meta.label;
+        const val = document.createElement('span');
+        val.className = 'val';
+        val.textContent = formatVal(key, cfg[key]);
+        head.append(label, val);
+
+        const input = document.createElement('input');
+        input.type = 'range';
+        input.min = meta.min;
+        input.max = meta.max;
+        input.step = meta.step;
+        input.value = cfg[key];
+        input.addEventListener('input', () => {
+          cfg[key] = parseFloat(input.value);
+          val.textContent = formatVal(key, cfg[key]);
+          applyCurrentPose();
+        });
+
+        wrap.append(head, input);
+        sliderContainer.appendChild(wrap);
+      });
+    }
+
+    function updateCurveUI(p, snap) {
+      valPhase.textContent = p.toFixed(2);
+      valSnap.textContent = snap.toFixed(2);
+      phaseScrubber.value = p.toFixed(2);
+      sineDot.setAttribute('cx', (12 + p * 256).toFixed(1));
+      sineDot.setAttribute('cy', (64 - snap * 48).toFixed(1));
+    }
+
+    function updateRefBall() {
+      if (currentAction === 'heading') refBall.position.set(0, 1.55 + player.rig.position.y * 0.4, 0.25);
+      else if (currentAction === 'block') refBall.position.set(0, 1.2 + player.rig.position.y * 0.6, 0.35);
+      else if (currentAction === 'roll_spike') refBall.position.set(-0.09, 2.05, 0.15);
+      else if (currentAction === 'spike' || currentAction === 'serve_kick') refBall.position.set(-0.09, 1.25 + player.rig.position.y * 0.5, 0.55);
+      else refBall.position.set(-0.09, 0.65, 0.52);
+    }
+
+    function applyCurrentPose() {
+      const snap = Math.sin(phase * Math.PI);
+      const jumpH = jumpMode === 'auto' ? (JUMP_HEIGHTS[currentAction] || 0) : 0;
+
+      if (currentAction === 'walk') {
+        player.rig.position.y = 0;
+        player.actionTimer = 0;
+        player.walkPhase = phase * Math.PI * 2;
+        updateMatchstickAnimation(player, 0.016, true, params);
+      } else if (currentAction === 'idle') {
+        player.rig.position.y = 0;
+        player.actionTimer = 0;
+        updateMatchstickAnimation(player, 0.016, false, params);
+      } else {
+        player.rig.position.y = snap * jumpH;
+        applyActionPose(player, currentAction, phase, params);
+      }
+
+      updateRefBall();
+      updateCurveUI(phase, snap);
+    }
+
+    // Wire buttons
+    document.querySelectorAll('.action-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.action-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentAction = btn.dataset.action;
+        phase = 0;
+        player.rig.rotation.set(0, 0, 0);
+        renderSliders();
+        applyCurrentPose();
+      });
+    });
+
+    phaseScrubber.addEventListener('input', () => {
+      playing = false;
+      btnPlay.textContent = 'Play';
+      btnPlay.classList.remove('active');
+      playingBadge.textContent = 'PAUSED';
+      playingBadge.style.color = '#fbbf24';
+      phase = parseFloat(phaseScrubber.value);
+      applyCurrentPose();
+    });
+
+    btnPlay.addEventListener('click', () => {
+      playing = !playing;
+      btnPlay.textContent = playing ? 'Pause' : 'Play';
+      btnPlay.classList.toggle('active', playing);
+      playingBadge.textContent = playing ? 'PLAYING' : 'PAUSED';
+      playingBadge.style.color = playing ? '#4ade80' : '#fbbf24';
+    });
+
+    btnLoop.addEventListener('click', () => {
+      loop = !loop;
+      btnLoop.textContent = loop ? 'Loop: ON' : 'Loop: OFF';
+      btnLoop.classList.toggle('active', loop);
+    });
+
+    btnJump.addEventListener('click', () => {
+      jumpMode = jumpMode === 'auto' ? 'off' : 'auto';
+      btnJump.textContent = jumpMode === 'auto' ? 'Jump: AUTO' : 'Jump: OFF';
+      applyCurrentPose();
+    });
+
+    speedSlider.addEventListener('input', () => {
+      speed = parseFloat(speedSlider.value);
+      const txt = `${speed.toFixed(2)}×`;
+      speedLabel.textContent = txt;
+      valSpeed.textContent = txt;
+    });
+
+    btnReset.addEventListener('click', () => {
+      if (DEFAULT_ANIM_PARAMS[currentAction]) {
+        params[currentAction] = { ...DEFAULT_ANIM_PARAMS[currentAction] };
+        renderSliders();
+        applyCurrentPose();
+      }
+    });
+
+    btnCopy.addEventListener('click', async () => {
+      const data = params[currentAction] || {};
+      const out = JSON.stringify({ [currentAction]: data }, null, 2);
+      try {
+        await navigator.clipboard.writeText(out);
+        btnCopy.textContent = 'Copied JSON ✓';
+      } catch {
+        window.prompt('Copy parameters JSON:', out);
+      }
+      setTimeout(() => { btnCopy.textContent = 'Copy JSON Parameters'; }, 1400);
+    });
+
+    btnTeam.addEventListener('click', () => {
+      team = team === 'blue' ? 'red' : 'blue';
+      btnTeam.textContent = team === 'blue' ? 'Team: Blue' : 'Team: Red';
+      rebuildPlayer();
+      applyCurrentPose();
+    });
+
+    // Resize handler
+    function resize() {
+      const w = stageEl.clientWidth;
+      const h = Math.max(1, stageEl.clientHeight);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    renderSliders();
+    applyCurrentPose();
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      if (playing) {
+        const dur = params[currentAction]?.duration || 0.9;
+        phase += (dt * speed) / dur;
+        if (phase >= 1) {
+          if (loop) {
+            phase = phase % 1;
+          } else {
+            phase = 1;
+            playing = false;
+            btnPlay.textContent = 'Play';
+            btnPlay.classList.remove('active');
+            playingBadge.textContent = 'DONE';
+            playingBadge.style.color = '#94a3b8';
+          }
+        }
+        applyCurrentPose();
+      }
+
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

@@ -1071,9 +1071,10 @@
       }
       // Touch 2: Set high to Striker near net (unless earlyNetAttack / Special Lipat)
       else if (ball.touches === 2 && !earlyNetAttack) {
-        const anim = isHeadHeight ? 'heading' : 'sepak_sila';
+        const useHeading = forceAction === 'heading' || (forceAction !== 'sepak' && isHeadHeight);
+        const anim = useHeading ? 'heading' : 'sepak_sila';
         startAction(player, anim, 0.30);
-        if (isHeadHeight && player.rig.position.y === 0) player.vy = 2.6;
+        if (useHeading && player.rig.position.y === 0) player.vy = 2.6;
         addPower(team, CONFIG.POWER.SET_GAIN);
         _v1.set(
           striker.homePos.x * 0.55,
@@ -1133,13 +1134,16 @@
           showBanner(team === 'blue' ? 'LIPAT GULUNG!' : 'BOT LIPAT!', 1.0);
         } else {
           addPower(team, CONFIG.POWER.ATTACK_GAIN);
-          if (isSpike) {
+          if (forceAction === 'heading') {
+            // Jump button (SPACE): pure heading motion, never trigger a kick animation
+            startAction(player, 'heading', 0.34);
+          } else if (isSpike) {
             if (forceAction !== 'sepak' && player.rig.position.y === 0) {
               player.vy = 4.6;
             }
             startAction(player, 'spike', 0.34);
           } else {
-            const useHeading = forceAction === 'heading' || (forceAction !== 'sepak' && isHeadHeight);
+            const useHeading = forceAction !== 'sepak' && isHeadHeight;
             startAction(player, useHeading ? 'heading' : 'sepak_sila', 0.30);
           }
           const flightTime = isSpike ? 0.62 : (isDrop ? 0.78 : 1.05);

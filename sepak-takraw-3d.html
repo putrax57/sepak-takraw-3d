@@ -93,8 +93,9 @@
     <!-- Desktop Keyboard Legend -->
     <div class="panel legend">
       <span><kbd>WASD</kbd> Gerak</span>
-      <span><kbd>SPACE</kbd> Auto (Sepak / Head / Block)</span>
-      <span><kbd class="kbd-gold">E / SHIFT</kbd> LIPAT! (100%)</span>
+      <span><kbd>SPACE</kbd> Sepak</span>
+      <span><kbd class="kbd-jump">F</kbd> Lompat (Head / Block)</span>
+      <span><kbd class="kbd-gold">E / SHIFT</kbd> LIPAT!</span>
       <span><kbd>TAB/C</kbd> Posisi</span>
       <span><kbd>V</kbd> Kamera</span>
     </div>
@@ -118,7 +119,8 @@
         Tekan SPACE untuk Servis!
       </div>
       <button id="btn-special" class="btn-special">LIPAT! (0%)</button>
-      <button id="btn-kick-mobile" class="btn-kick-mobile">AKSI</button>
+      <button id="btn-jump-mobile" class="btn-jump-mobile">LOMPAT</button>
+      <button id="btn-kick-mobile" class="btn-kick-mobile">SEPAK</button>
     </div>
   </div>
 
@@ -271,6 +273,7 @@
       btnCamera: document.getElementById('btn-camera'),
       btnReset: document.getElementById('btn-reset'),
       btnPlay: document.getElementById('btn-play'),
+      btnJumpMobile: document.getElementById('btn-jump-mobile'),
       btnKickMobile: document.getElementById('btn-kick-mobile'),
       btnSpecial: document.getElementById('btn-special'),
       powerBarBlue: document.getElementById('power-bar-blue'),
@@ -751,6 +754,7 @@
       }
       keys[e.code] = true;
       if (e.code === 'Space' && !e.repeat) triggerUserAction();
+      if (e.code === 'KeyF' && !e.repeat) triggerUserJump();
       if ((e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) triggerSpecialLipat();
       if ((e.code === 'Tab' || e.code === 'KeyC') && !e.repeat) cycleControlledRole();
       if (e.code === 'KeyV' && !e.repeat) toggleCamera();
@@ -761,6 +765,7 @@
     ui.btnReset.addEventListener('click', (e) => { e.currentTarget.blur(); resetMatch(); });
     ui.btnSwitchRole.addEventListener('click', (e) => { e.currentTarget.blur(); cycleControlledRole(); });
     ui.btnCamera.addEventListener('click', (e) => { e.currentTarget.blur(); toggleCamera(); });
+    ui.btnJumpMobile.addEventListener('click', (e) => { e.currentTarget.blur(); triggerUserJump(); });
     ui.btnKickMobile.addEventListener('click', (e) => { e.currentTarget.blur(); triggerUserAction(); });
     ui.btnSpecial.addEventListener('click', (e) => { e.currentTarget.blur(); triggerSpecialLipat(); });
 
@@ -1049,11 +1054,12 @@
         isSpecialLipat ||
         (isUser && player.role === 'striker' && ball.touches === 2 && player.pos.z < 1.65 && ball.pos.y > 1.35);
 
-      // Touch 1: Receive -> high controlled pass to Feeder (auto Sepak Sila vs Heading!)
+      // Touch 1: Receive -> high controlled pass to Feeder
       if (ball.touches === 1 && !isSpecialLipat) {
-        const anim = isHeadHeight ? 'heading' : 'sepak_sila';
+        const useHeading = forceAction === 'heading' || (forceAction !== 'sepak' && isHeadHeight);
+        const anim = useHeading ? 'heading' : 'sepak_sila';
         startAction(player, anim, 0.30);
-        if (isHeadHeight && player.rig.position.y === 0) player.vy = 2.6;
+        if (useHeading && player.rig.position.y === 0) player.vy = 2.6;
         addPower(team, CONFIG.POWER.RECEIVE_GAIN);
         _v1.set(
           feeder.homePos.x * 0.72,
@@ -1193,6 +1199,7 @@
       updateHUD();
     }
 
+    // SPACE / SEPAK button: foot kick only (serve toss, serve kick, sepak sila, spike)
     function triggerUserAction() {
       if (game.state === 'menu' || game.state === 'match_over') return;
       const user = getPlayer('blue', game.controlledRole);
@@ -1214,27 +1221,46 @@
       }
 
       if (game.state === 'rally') {
-        // Auto-select normal kick / heading / spike only when ball touches body/foot reach
         if (
           ball.pos.z >= -0.25 &&
           user.cooldown <= 0 &&
           isBallTouchingBody(user, hb.USER_KICK_RADIUS_XZ, hb.KICK_MIN_Y_OFFSET, hb.USER_KICK_MAX_Y_OFFSET)
         ) {
-          performKick(user);
+          performKick(user, 'sepak');
           return;
         }
-        // Auto context animation when pressing SPACE slightly early (block at net, heading if high, else sepak_sila)
-        const nearNetIncoming = user.pos.z < 1.55 && ball.lastTouchTeam === 'red';
-        if (nearNetIncoming) {
-          startAction(user, 'block', 0.36);
-          if (user.rig.position.y === 0) user.vy = 4.5;
-        } else if (ball.pos.y > 1.35) {
-          startAction(user, 'heading', 0.30);
-          if (user.rig.position.y === 0) user.vy = 3.8;
-        } else {
-          startAction(user, 'sepak_sila', 0.28);
-        }
+        startAction(user, 'sepak_sila', 0.28);
       }
+    }
+
+    // F / LOMPAT button: jump for Heading or Net Block (block = jump near net)
+    function triggerUserJump() {
+      if (game.state === 'menu' || game.state === 'match_over') return;
+      const user = getPlayer('blue', game.controlledRole);
+      const hb = CONFIG.HITBOX;
+
+      if (user.rig.position.y === 0) {
+        user.vy = 4.6;
+      }
+
+      if (game.state !== 'rally') return;
+
+      const nearNetIncoming = user.pos.z < 1.55 && ball.lastTouchTeam === 'red';
+      if (nearNetIncoming) {
+        // Blocking at the net is handled by checkNetBlockCollisions() while airborne
+        startAction(user, 'block', 0.42);
+        return;
+      }
+
+      if (
+        ball.pos.z >= -0.25 &&
+        user.cooldown <= 0 &&
+        isBallTouchingBody(user, hb.USER_KICK_RADIUS_XZ, hb.KICK_MIN_Y_OFFSET, hb.USER_KICK_MAX_Y_OFFSET + 0.25)
+      ) {
+        performKick(user, 'heading');
+        return;
+      }
+      startAction(user, 'heading', 0.36);
     }
 
     // Check real 3D block collisions at the net for any jumping player
@@ -1415,15 +1441,26 @@
         }
       }
 
-      // Mid-swing contact check for user (connects the instant ball touches foot/body during jump kick or Lipat flip)
-      if (isUser && game.state === 'rally' && p.actionTimer > 0 && p.cooldown <= 0 && ball.pos.z >= -0.30) {
+      // Mid-swing contact check for user (respects chosen button: Sepak vs Jump/Head/Block vs Lipat)
+      if (
+        isUser &&
+        game.state === 'rally' &&
+        p.actionTimer > 0 &&
+        p.actionType !== 'block' &&
+        p.cooldown <= 0 &&
+        ball.pos.z >= -0.30
+      ) {
         const hb = CONFIG.HITBOX;
         const isFlipSwing = p.actionType === 'roll_spike' && game.power.blue >= CONFIG.POWER.MAX;
+        const isHeadingSwing = p.actionType === 'heading';
         const rad = isFlipSwing ? hb.USER_KICK_RADIUS_XZ + 0.14 : hb.USER_KICK_RADIUS_XZ;
         const minY = isFlipSwing ? 0.45 : hb.KICK_MIN_Y_OFFSET;
-        const maxY = isFlipSwing ? hb.USER_KICK_MAX_Y_OFFSET + 0.45 : hb.USER_KICK_MAX_Y_OFFSET;
+        const maxY = isFlipSwing
+          ? hb.USER_KICK_MAX_Y_OFFSET + 0.45
+          : (isHeadingSwing ? hb.USER_KICK_MAX_Y_OFFSET + 0.25 : hb.USER_KICK_MAX_Y_OFFSET);
         if (isBallTouchingBody(p, rad, minY, maxY)) {
-          performKick(p, isFlipSwing ? 'roll_spike' : null);
+          const action = isFlipSwing ? 'roll_spike' : (isHeadingSwing ? 'heading' : 'sepak');
+          performKick(p, action);
         }
       }
 

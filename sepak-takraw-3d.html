@@ -533,10 +533,11 @@
         return { hip, knee, ankle };
       };
 
-      const leftArm = createLimb(0.46, 0.042, matBody, -0.14, 1.24);
-      const rightArm = createLimb(0.46, 0.042, matBody, 0.14, 1.24);
-      const leftLeg = createLeg(-0.09);
-      const rightLeg = createLeg(0.09);
+      // Player faces +Z in local space, so right side is -X and left side is +X
+      const rightArm = createLimb(0.46, 0.042, matBody, -0.14, 1.24);
+      const leftArm = createLimb(0.46, 0.042, matBody, 0.14, 1.24);
+      const rightLeg = createLeg(-0.09);
+      const leftLeg = createLeg(0.09);
 
       root.rotation.y = team === 'blue' ? Math.PI : 0;
       scene.add(root);
@@ -1133,10 +1134,13 @@
         } else {
           addPower(team, CONFIG.POWER.ATTACK_GAIN);
           if (isSpike) {
-            player.vy = 4.6;
+            if (forceAction !== 'sepak' && player.rig.position.y === 0) {
+              player.vy = 4.6;
+            }
             startAction(player, 'spike', 0.34);
           } else {
-            startAction(player, isHeadHeight ? 'heading' : 'sepak_sila', 0.30);
+            const useHeading = forceAction === 'heading' || (forceAction !== 'sepak' && isHeadHeight);
+            startAction(player, useHeading ? 'heading' : 'sepak_sila', 0.30);
           }
           const flightTime = isSpike ? 0.62 : (isDrop ? 0.78 : 1.05);
           _v1.set(tx, 0.15, tz);

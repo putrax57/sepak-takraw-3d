@@ -93,8 +93,8 @@
     <!-- Desktop Keyboard Legend -->
     <div class="panel legend">
       <span><kbd>WASD</kbd> Gerak</span>
-      <span><kbd>SPACE</kbd> Sepak</span>
-      <span><kbd class="kbd-jump">F</kbd> Lompat (Head / Block)</span>
+      <span><kbd class="kbd-jump">SPACE</kbd> Lompat (Head / Block)</span>
+      <span><kbd>F</kbd> Sepak</span>
       <span><kbd class="kbd-gold">E / SHIFT</kbd> LIPAT!</span>
       <span><kbd>TAB/C</kbd> Posisi</span>
       <span><kbd>V</kbd> Kamera</span>
@@ -116,7 +116,7 @@
         Bot: Guard Net (Anti-Drop)
       </div>
       <div id="serve-hint" class="panel hint-badge yellow-text hidden">
-        Tekan SPACE untuk Servis!
+        Tekan F untuk Servis!
       </div>
       <button id="btn-special" class="btn-special">LIPAT! (0%)</button>
       <button id="btn-jump-mobile" class="btn-jump-mobile">LOMPAT</button>
@@ -130,7 +130,7 @@
       <div class="overlay-tag">Arcade 3v3 • Offline Ready</div>
       <h1 id="overlay-title" class="overlay-title">Sepak Takraw 3D</h1>
       <p id="overlay-subtitle" class="overlay-subtitle">
-        Kawal pasukan Biru (<span class="yellow-text">Striker</span>, <span class="yellow-text">Feeder</span>, atau <span class="yellow-text">Tekong</span>). Kawalan <span class="blue-text">WASD / Arrow / D-pad</span> sentiasa selari dengan gelanggang. Tahan arah semasa <span class="yellow-text">SPACE</span> untuk sasarkan spike atau drop shot!
+        Kawal pasukan Biru (<span class="yellow-text">Striker</span>, <span class="yellow-text">Feeder</span>, atau <span class="yellow-text">Tekong</span>). Kawalan <span class="blue-text">WASD / Arrow / D-pad</span> sentiasa selari dengan gelanggang. Tahan arah semasa <span class="yellow-text">F</span> untuk sasarkan spike atau drop shot!
       </p>
       <button id="btn-play" class="btn-play">Mula Main</button>
     </div>
@@ -753,8 +753,8 @@
         e.preventDefault();
       }
       keys[e.code] = true;
-      if (e.code === 'Space' && !e.repeat) triggerUserAction();
-      if (e.code === 'KeyF' && !e.repeat) triggerUserJump();
+      if (e.code === 'Space' && !e.repeat) triggerUserJump();
+      if (e.code === 'KeyF' && !e.repeat) triggerUserAction();
       if ((e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) triggerSpecialLipat();
       if ((e.code === 'Tab' || e.code === 'KeyC') && !e.repeat) cycleControlledRole();
       if (e.code === 'KeyV' && !e.repeat) toggleCamera();
@@ -846,9 +846,9 @@
       const showFeederThrowHint = isBlueServe && game.state === 'serve_wait' && game.controlledRole === 'feeder';
       const showTekongServeHint = isBlueServe && (game.state === 'serve_wait' || game.state === 'serve_toss') && game.controlledRole === 'tekong';
       if (showFeederThrowHint) {
-        ui.serveHint.textContent = 'Tekan SPACE untuk Baling (W=Tinggi / S=Rendah)';
+        ui.serveHint.textContent = 'Tekan F untuk Baling (W=Tinggi / S=Rendah)';
       } else if (showTekongServeHint) {
-        ui.serveHint.textContent = 'Tekan SPACE untuk Servis!';
+        ui.serveHint.textContent = 'Tekan F untuk Servis!';
       }
       ui.serveHint.classList.toggle('hidden', !(showFeederThrowHint || showTekongServeHint));
       ui.antiDropBadge.classList.toggle('hidden', !game.redAntiDropActive);
@@ -1199,7 +1199,7 @@
       updateHUD();
     }
 
-    // SPACE / SEPAK button: foot kick only (serve toss, serve kick, sepak sila, spike)
+    // F / SEPAK button: foot kick only (serve toss, serve kick, sepak sila, spike)
     function triggerUserAction() {
       if (game.state === 'menu' || game.state === 'match_over') return;
       const user = getPlayer('blue', game.controlledRole);
@@ -1233,7 +1233,7 @@
       }
     }
 
-    // F / LOMPAT button: jump for Heading or Net Block (block = jump near net)
+    // SPACE / LOMPAT button: jump for Heading or Net Block (block = jump near net)
     function triggerUserJump() {
       if (game.state === 'menu' || game.state === 'match_over') return;
       const user = getPlayer('blue', game.controlledRole);

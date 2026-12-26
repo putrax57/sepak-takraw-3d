@@ -437,6 +437,15 @@ html, body {
   border-radius: 10px;
 }
 
+.info-lab-link {
+  display: block;
+  width: 100%;
+  text-align: center;
+  text-decoration: none;
+  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
 /* ---------- Center Status Banner ---------- */
 .status-banner {
   position: fixed;

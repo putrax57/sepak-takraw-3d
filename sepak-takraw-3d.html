@@ -122,6 +122,10 @@
     <div class="info-section info-tip">
       <strong>Tip Feeder:</strong> Semasa servis Biru, tahan <kbd>W</kbd> (Tinggi) atau <kbd>S</kbd> (Rendah) sebelum tekan <strong>F / SEPAK</strong>.
     </div>
+
+    <div class="info-section">
+      <a href="./animation-lab.html" class="panel hud-btn info-lab-link">🧪 Buka Animation Lab</a>
+    </div>
   </aside>
 
   <!-- Center Status Banner -->
@@ -184,6 +188,7 @@
 
   <script type="module">
     import * as THREE from 'three';
+    import { createMatchstickRig, updateMatchstickAnimation } from './matchstick-anim.js';
 
     // =========================================================================
     // 1. CONFIGURATION & DETERMINISTIC ARCADE BOT TABLE
@@ -490,113 +495,7 @@
     // 4. MATCHSTICK PLAYER FACTORY & BALL / LANDING RING
     // =========================================================================
     function createMatchstickPlayer(team, role) {
-      const root = new THREE.Group();
-      const bodyColor = team === 'blue' ? 0x38bdf8 : 0xf43f5e;
-      const accentColor = team === 'blue' ? 0x1e3a8a : 0x9a3412;
-
-      const matBody = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.4 });
-      const matAccent = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.5 });
-      const matHead = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.5 });
-
-      const activeRing = new THREE.Mesh(
-        new THREE.RingGeometry(0.32, 0.42, 32),
-        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
-      );
-      activeRing.rotation.x = -Math.PI / 2;
-      activeRing.position.y = 0.02;
-      activeRing.visible = false;
-      root.add(activeRing);
-
-      const rig = new THREE.Group();
-      root.add(rig);
-
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.58, 10), matBody);
-      torso.position.y = 0.98;
-      torso.castShadow = true;
-      rig.add(torso);
-
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 14), matHead);
-      head.position.y = 1.44;
-      head.castShadow = true;
-      rig.add(head);
-
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.022, 8, 18), matAccent);
-      band.rotation.x = Math.PI / 2;
-      band.position.y = 1.49;
-      rig.add(band);
-
-      const roleDotColor = role === 'striker' ? 0xfacc15 : (role === 'feeder' ? 0x4ade80 : 0xffffff);
-      const roleDot = new THREE.Mesh(
-        new THREE.SphereGeometry(0.045, 8, 8),
-        new THREE.MeshBasicMaterial({ color: roleDotColor })
-      );
-      roleDot.position.set(0, 1.66, 0);
-      rig.add(roleDot);
-
-      const createLimb = (len, rad, mat, x, y) => {
-        const pivot = new THREE.Group();
-        pivot.position.set(x, y, 0);
-        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 0.85, len, 8), mat);
-        mesh.position.y = -len / 2;
-        mesh.castShadow = true;
-        pivot.add(mesh);
-        rig.add(pivot);
-        return pivot;
-      };
-
-      const matJoint = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.15 });
-      const matShoe = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.65 });
-
-      const createLeg = (xOffset) => {
-        const thighLen = 0.35;
-        const shinLen = 0.31;
-
-        // Hip pivot (top of leg)
-        const hip = new THREE.Group();
-        hip.position.set(xOffset, 0.70, 0);
-        const hipBall = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 10), matJoint);
-        hip.add(hipBall);
-
-        // Thigh segment
-        const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.048, thighLen, 10), matAccent);
-        thigh.position.y = -thighLen / 2;
-        thigh.castShadow = true;
-        hip.add(thigh);
-
-        // Knee pivot (bends backward with positive rotation.x)
-        const knee = new THREE.Group();
-        knee.position.y = -thighLen;
-        const kneeBall = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), matJoint);
-        knee.add(kneeBall);
-        hip.add(knee);
-
-        // Shin segment
-        const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.038, shinLen, 10), matBody);
-        shin.position.y = -shinLen / 2;
-        shin.castShadow = true;
-        knee.add(shin);
-
-        // Ankle pivot + foot/shoe pointing forward (+Z in player local space)
-        const ankle = new THREE.Group();
-        ankle.position.y = -shinLen;
-        const ankleBall = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), matJoint);
-        ankle.add(ankleBall);
-
-        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.048, 0.17), matShoe);
-        foot.position.set(0, -0.018, 0.055);
-        foot.castShadow = true;
-        ankle.add(foot);
-        knee.add(ankle);
-
-        rig.add(hip);
-        return { hip, knee, ankle };
-      };
-
-      // Player faces +Z in local space, so right side is -X and left side is +X
-      const rightArm = createLimb(0.46, 0.042, matBody, -0.14, 1.24);
-      const leftArm = createLimb(0.46, 0.042, matBody, 0.14, 1.24);
-      const rightLeg = createLeg(-0.09);
-      const leftLeg = createLeg(0.09);
+      const { root, rig, activeRing, leftArm, rightArm, leftLeg, rightLeg } = createMatchstickRig(team, role);
 
       root.rotation.y = team === 'blue' ? Math.PI : 0;
       scene.add(root);
@@ -1891,154 +1790,8 @@
         }
       }
 
-      // Procedural matchstick animations with hip/knee/ankle joints & 6 context states
-      const ease = (curr, target, factor = 0.22) => curr + (target - curr) * factor;
-
-      if (p.actionTimer > 0) {
-        p.actionTimer = Math.max(0, p.actionTimer - dt);
-        p.kickAnim = p.actionTimer;
-        const phase = THREE.MathUtils.clamp(1 - p.actionTimer / (p.actionDuration || 0.30), 0, 1);
-        const snap = Math.sin(phase * Math.PI);
-
-        if (p.actionType === 'roll_spike') {
-          // LIPAT GULUNG (360° flip reversed + slight side twist + overhead leg whip!)
-          p.rig.rotation.x = phase * Math.PI * 2;
-          p.rig.rotation.y = -Math.sin(phase * Math.PI) * 0.35;
-          p.rig.rotation.z = -Math.sin(phase * Math.PI) * 0.22;
-
-          // 0-30% tuck windup, 30-65% leg snaps straight into ball, 65-100% land tuck
-          const rKnee = phase < 0.30
-            ? THREE.MathUtils.lerp(0.25, 1.15, phase / 0.30)
-            : (phase < 0.65 ? THREE.MathUtils.lerp(1.15, 0.08, (phase - 0.30) / 0.35) : THREE.MathUtils.lerp(0.08, 0.72, (phase - 0.65) / 0.35));
-
-          p.rightLeg.hip.rotation.x = -1.25 - snap * 0.65;
-          p.rightLeg.knee.rotation.x = rKnee;
-          p.rightLeg.ankle.rotation.x = -0.35;
-
-          p.leftLeg.hip.rotation.x = -0.45;
-          p.leftLeg.knee.rotation.x = 1.05;
-          p.leftLeg.ankle.rotation.x = 0.15;
-
-          p.leftArm.rotation.x = -1.2;
-          p.rightArm.rotation.x = 0.9;
-        } else if (p.actionType === 'block') {
-          // Defensive body/back net block: twist shoulder/back toward net, knees raised tight
-          p.rig.rotation.x = ease(p.rig.rotation.x, 0.05, 0.3);
-          p.rig.rotation.y = Math.sin(phase * Math.PI) * 1.15; // turn side/back toward ball
-          p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.3);
-
-          p.leftLeg.hip.rotation.x = -0.62;
-          p.leftLeg.knee.rotation.x = 0.95;
-          p.leftLeg.ankle.rotation.x = 0.18;
-
-          p.rightLeg.hip.rotation.x = -0.68;
-          p.rightLeg.knee.rotation.x = 0.98;
-          p.rightLeg.ankle.rotation.x = 0.18;
-
-          p.leftArm.rotation.x = -0.25;
-          p.rightArm.rotation.x = -0.25;
-        } else if (p.actionType === 'heading') {
-          // Header: forward torso snap toward incoming high ball, balanced knees
-          p.rig.rotation.x = Math.sin(phase * Math.PI) * 0.42;
-          p.rig.rotation.y = ease(p.rig.rotation.y, 0, 0.3);
-          p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.3);
-
-          p.leftLeg.hip.rotation.x = -0.18;
-          p.leftLeg.knee.rotation.x = 0.38;
-          p.rightLeg.hip.rotation.x = 0.12;
-          p.rightLeg.knee.rotation.x = 0.30;
-
-          p.leftArm.rotation.x = -0.85;
-          p.rightArm.rotation.x = -0.85;
-        } else if (p.actionType === 'sepak_sila') {
-          // Controlled inside-foot receive kick (cradled upward, upright torso)
-          p.rig.rotation.x = -0.08 * snap;
-          p.rig.rotation.y = ease(p.rig.rotation.y, 0, 0.3);
-          p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.3);
-
-          p.rightLeg.hip.rotation.x = -0.52 - snap * 0.48;
-          p.rightLeg.knee.rotation.x = 0.72 - snap * 0.25;
-          p.rightLeg.ankle.rotation.x = 0.12;
-
-          p.leftLeg.hip.rotation.x = 0.08;
-          p.leftLeg.knee.rotation.x = 0.22;
-          p.leftLeg.ankle.rotation.x = -0.08;
-
-          p.leftArm.rotation.x = -0.45;
-          p.rightArm.rotation.x = 0.42;
-        } else {
-          // Normal 'spike' or 'serve_kick': athletic hip swing + knee snap extension
-          p.rig.rotation.x = -0.18 * snap;
-          p.rig.rotation.y = ease(p.rig.rotation.y, 0, 0.3);
-          p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.3);
-
-          const rHip = -0.75 - snap * 0.85;
-          const rKnee = phase < 0.35 ? THREE.MathUtils.lerp(0.95, 0.12, phase / 0.35) : THREE.MathUtils.lerp(0.12, 0.55, (phase - 0.35) / 0.65);
-          p.rightLeg.hip.rotation.x = rHip;
-          p.rightLeg.knee.rotation.x = rKnee;
-          p.rightLeg.ankle.rotation.x = -0.25 + snap * 0.15;
-
-          p.leftLeg.hip.rotation.x = 0.22;
-          p.leftLeg.knee.rotation.x = 0.36;
-          p.leftLeg.ankle.rotation.x = -0.18;
-
-          p.leftArm.rotation.x = -0.65;
-          p.rightArm.rotation.x = 0.55;
-        }
-
-        if (p.actionTimer === 0) {
-          p.actionType = 'none';
-          p.rig.rotation.set(0, 0, 0);
-        }
-      } else if (p.rig.position.y > 0.08) {
-        p.rig.rotation.x = ease(p.rig.rotation.x, 0, 0.25);
-        p.rig.rotation.y = ease(p.rig.rotation.y, 0, 0.25);
-        p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.25);
-
-        p.leftLeg.hip.rotation.x = ease(p.leftLeg.hip.rotation.x, -0.45, 0.28);
-        p.leftLeg.knee.rotation.x = ease(p.leftLeg.knee.rotation.x, 0.85, 0.28);
-        p.leftLeg.ankle.rotation.x = ease(p.leftLeg.ankle.rotation.x, 0.22, 0.28);
-
-        p.rightLeg.hip.rotation.x = ease(p.rightLeg.hip.rotation.x, -0.35, 0.28);
-        p.rightLeg.knee.rotation.x = ease(p.rightLeg.knee.rotation.x, 0.78, 0.28);
-        p.rightLeg.ankle.rotation.x = ease(p.rightLeg.ankle.rotation.x, 0.22, 0.28);
-
-        p.leftArm.rotation.x = ease(p.leftArm.rotation.x, -0.8, 0.2);
-        p.rightArm.rotation.x = ease(p.rightArm.rotation.x, -0.8, 0.2);
-      } else if (len > 0.01) {
-        p.rig.rotation.x = ease(p.rig.rotation.x, 0.05, 0.2);
-        p.rig.rotation.y = ease(p.rig.rotation.y, 0, 0.25);
-        p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.25);
-
-        const sL = Math.sin(p.walkPhase);
-        const sR = Math.sin(p.walkPhase + Math.PI);
-
-        p.leftLeg.hip.rotation.x = sL * 0.52;
-        p.leftLeg.knee.rotation.x = 0.08 + Math.max(0, -sL) * 0.68;
-        p.leftLeg.ankle.rotation.x = -sL * 0.14;
-
-        p.rightLeg.hip.rotation.x = sR * 0.52;
-        p.rightLeg.knee.rotation.x = 0.08 + Math.max(0, -sR) * 0.68;
-        p.rightLeg.ankle.rotation.x = -sR * 0.14;
-
-        p.leftArm.rotation.x = -sL * 0.48;
-        p.rightArm.rotation.x = -sR * 0.48;
-      } else {
-        p.rig.rotation.x = ease(p.rig.rotation.x, 0, 0.2);
-        p.rig.rotation.y = ease(p.rig.rotation.y, 0, 0.25);
-        p.rig.rotation.z = ease(p.rig.rotation.z, 0, 0.25);
-
-        p.leftLeg.hip.rotation.x = ease(p.leftLeg.hip.rotation.x, -0.06, 0.2);
-        p.leftLeg.knee.rotation.x = ease(p.leftLeg.knee.rotation.x, 0.12, 0.2);
-        p.leftLeg.ankle.rotation.x = ease(p.leftLeg.ankle.rotation.x, -0.06, 0.2);
-
-        p.rightLeg.hip.rotation.x = ease(p.rightLeg.hip.rotation.x, -0.06, 0.2);
-        p.rightLeg.knee.rotation.x = ease(p.rightLeg.knee.rotation.x, 0.12, 0.2);
-        p.rightLeg.ankle.rotation.x = ease(p.rightLeg.ankle.rotation.x, -0.06, 0.2);
-
-        p.leftArm.rotation.x *= 0.85;
-        p.rightArm.rotation.x *= 0.85;
-      }
+      // Procedural matchstick animations (shared library: matchstick-anim.js)
+      updateMatchstickAnimation(p, dt, len > 0.01);
     }
 
     // =========================================================================

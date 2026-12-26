@@ -211,18 +211,18 @@
       ROLE_LABELS: { striker: 'Striker', feeder: 'Feeder', tekong: 'Tekong' },
       DROP_SHOT_Z_THRESHOLD: -2.45, // Red's front court zone
       DROP_CHEESE_STREAK: 2,        // Consecutive drops to trigger net-guard
-      // Tightened collision hitboxes matched to matchstick body & leg reach
+      // Tightened collision hitboxes matched to matchstick body & realistic leg reach
       HITBOX: {
-        USER_KICK_RADIUS_XZ: 0.62,   // before: 1.65
-        BOT_KICK_RADIUS_XZ: 0.54,    // before: 1.05
+        USER_KICK_RADIUS_XZ: 0.72,   // matches full leg reach (0.66m) + ball radius (0.08m) -> guaranteed inside Assist Ring!
+        BOT_KICK_RADIUS_XZ: 0.56,
         KICK_MIN_Y_OFFSET: 0.08,     // foot level
-        USER_KICK_MAX_Y_OFFSET: 1.68,// head / high-kick reach (before: 3.1 fixed)
-        BOT_KICK_MAX_Y_OFFSET: 1.58, // (before: 2.55 fixed)
-        USER_SERVE_RADIUS: 0.68,     // before: 2.0
-        BOT_SERVE_RADIUS: 0.55,      // before: 1.4
-        BLOCK_HALF_X: 0.28,          // before: 0.55
-        BLOCK_HALF_Y: 0.48,          // before: 0.75
-        BLOCK_HALF_Z: 0.26           // before: 0.55
+        USER_KICK_MAX_Y_OFFSET: 1.68,// head / high-kick reach
+        BOT_KICK_MAX_Y_OFFSET: 1.58,
+        USER_SERVE_RADIUS: 0.72,
+        BOT_SERVE_RADIUS: 0.56,
+        BLOCK_HALF_X: 0.28,
+        BLOCK_HALF_Y: 0.48,
+        BLOCK_HALF_Z: 0.26
       },
       // Arcade Special Power Meter (0-100) for Lipat Gulung (Roll Spike)
       POWER: {
@@ -233,14 +233,13 @@
         BLOCK_GAIN: 35,    // Net body/leg block
         HITSTOP_DURATION: 0.06
       },
-      // Split Landing Marker: yellow = ball floor spot, cyan/green = player stand assist spot
+      // Concentric Landing + Assist Ring: yellow inner = exact ball spot, cyan/green outer = realistic leg-reach zone
       ASSIST: {
         ENABLED: true,
-        TARGET_Y: 0.65,        // Ketinggian sepakan ideal (kaki/betis/lutut: 0.55 - 0.80m)
-        OFFSET_BACK_Z: 0.38,   // Anjak belakang (+Z) supaya bola jatuh tepat depan kaki (cuba 0.25 - 0.55m)
-        OFFSET_X: 0.0,         // Anjak sisi (X) jika perlu
-        RING_RADIUS: 0.34,     // Jejari bulatan berdiri pemain
-        SNAP_HINT_DIST: 0.45   // Bila jarak pemain <= nilai ini, bulatan bertukar HIJAU ("Ready!")
+        TARGET_Y: 0.65,        // Ideal sepak sila height (foot/shin/waist)
+        PASS_OFFSET_Z: 0.36,   // Ideal offset in front of feet for Feeder sets & serve toss
+        RING_RADIUS: 0.65,     // Bigger than landing ring (0.21m), strictly within realistic leg reach (<= 0.68m)
+        SNAP_HINT_DIST: 0.65   // Turns GREEN the moment player stands inside the Assist Ring
       }
     };
 
@@ -836,11 +835,20 @@
       game.power[team] = THREE.MathUtils.clamp(game.power[team] + amount, 0, CONFIG.POWER.MAX);
     }
 
-    function startAction(player, type, duration = 0.32) {
+    function startAction(player, type, duration = 0.32, targetWorldPos = null) {
       player.actionType = type;
       player.actionDuration = duration;
       player.actionTimer = duration;
       player.kickAnim = duration;
+      if (type === 'sepak_sila' && targetWorldPos) {
+        player.root.updateMatrixWorld(true);
+        const local = targetWorldPos.clone();
+        player.root.worldToLocal(local);
+        local.y -= player.rig.position.y;
+        player.kickTargetLocal = local;
+      } else {
+        player.kickTargetLocal = null;
+      }
     }
 
     function updateHUD() {
@@ -1176,6 +1184,7 @@
         p.kickAnim = 0;
         p.actionType = 'none';
         p.actionTimer = 0;
+        p.kickTargetLocal = null;
         p.reactionTimer = 0;
         p.lastShotId = -1;
         p.cooldown = 0;
@@ -1334,8 +1343,7 @@
       const tekong = getPlayer(team, 'tekong');
       const isSpecialLipat = forceAction === 'roll_spike';
       const isHeadHeight = ball.pos.y >= player.rig.position.y + 1.22;
-      const isLowBall = ball.pos.y <= 0.42;
-      const footKickAnim = isLowBall ? 'serve_kick' : 'sepak_sila';
+      const footKickAnim = 'sepak_sila';
 
       // Allow user Striker near net on Touch 2 with high ball to do an early attack (or Special Lipat!)
       const earlyNetAttack =
@@ -1353,7 +1361,7 @@
         const minZ = team === 'blue' ? 0.72 : -CONFIG.HALF_L + 0.55;
         const maxZ = team === 'blue' ? CONFIG.HALF_L - 0.55 : -0.72;
         const tz = THREE.MathUtils.clamp(
-          targetPlayer.pos.z + towardNetDir * CONFIG.ASSIST.OFFSET_BACK_Z,
+          targetPlayer.pos.z + towardNetDir * CONFIG.ASSIST.PASS_OFFSET_Z,
           minZ,
           maxZ
         );
@@ -1369,7 +1377,7 @@
       if (ball.touches === 1 && !isSpecialLipat) {
         const useHeading = forceAction === 'heading' || (forceAction !== 'sepak' && isHeadHeight);
         const anim = useHeading ? 'heading' : footKickAnim;
-        startAction(player, anim, 0.30);
+        startAction(player, anim, 0.32, ball.pos);
         if (useHeading && player.rig.position.y === 0) player.vy = 2.6;
         addPower(team, CONFIG.POWER.RECEIVE_GAIN);
 
@@ -1385,7 +1393,7 @@
       else if (ball.touches === 2 && !earlyNetAttack) {
         const useHeading = forceAction === 'heading' || (forceAction !== 'sepak' && isHeadHeight);
         const anim = useHeading ? 'heading' : footKickAnim;
-        startAction(player, anim, 0.30);
+        startAction(player, anim, 0.32, ball.pos);
         if (useHeading && player.rig.position.y === 0) player.vy = 2.6;
         addPower(team, CONFIG.POWER.SET_GAIN);
 
@@ -1458,10 +1466,10 @@
             if (forceAction !== 'sepak' && player.rig.position.y === 0) {
               player.vy = 4.6;
             }
-            startAction(player, footKickAnim, 0.34);
+            startAction(player, footKickAnim, 0.34, ball.pos);
           } else {
             const useHeading = forceAction !== 'sepak' && isHeadHeight;
-            startAction(player, useHeading ? 'heading' : footKickAnim, 0.30);
+            startAction(player, useHeading ? 'heading' : footKickAnim, 0.32, ball.pos);
           }
           const flightTime = isSpike ? 0.62 : (isDrop ? 0.78 : 1.05);
           _v1.set(tx, 0.15, tz);
@@ -1512,7 +1520,7 @@
     function tossServeBall(heightMode = 'normal') {
       const tekong = getPlayer(game.servingTeam, 'tekong');
       const forwardDir = game.servingTeam === 'blue' ? -1 : 1; // Blue faces -Z, Red faces +Z
-      const targetZ = tekong.pos.z + forwardDir * CONFIG.ASSIST.OFFSET_BACK_Z;
+      const targetZ = tekong.pos.z + forwardDir * CONFIG.ASSIST.PASS_OFFSET_Z;
       const targetY = heightMode === 'high' ? 1.42 : (heightMode === 'low' ? 1.00 : 1.24);
       const flightTime = heightMode === 'high' ? 0.98 : (heightMode === 'low' ? 0.70 : 0.82);
 
@@ -1524,7 +1532,7 @@
       updateHUD();
     }
 
-    // F / SEPAK button: foot kick only (serve toss, serve kick, sepak sila, spike)
+    // F / SEPAK button: foot kick only (serve toss, serve kick, auto-aim sepak sila)
     function triggerUserAction() {
       if (game.state === 'menu' || game.state === 'match_over') return;
       const user = getPlayer('blue', game.controlledRole);
@@ -1548,15 +1556,24 @@
       }
 
       if (game.state === 'rally') {
+        const distToAssist = Math.hypot(user.pos.x - game.predictedFloor.x, user.pos.z - game.predictedFloor.z);
+        const inAssistRing = game.predictedFloor.z >= -0.05 && distToAssist <= CONFIG.ASSIST.RING_RADIUS;
+        const effectiveRadius = inAssistRing ? Math.max(hb.USER_KICK_RADIUS_XZ, 0.82) : hb.USER_KICK_RADIUS_XZ;
+
         if (
           ball.pos.z >= -0.25 &&
           user.cooldown <= 0 &&
-          isBallTouchingBody(user, hb.USER_KICK_RADIUS_XZ, hb.KICK_MIN_Y_OFFSET, hb.USER_KICK_MAX_Y_OFFSET)
+          isBallTouchingBody(user, effectiveRadius, hb.KICK_MIN_Y_OFFSET, hb.USER_KICK_MAX_Y_OFFSET)
         ) {
           performKick(user, 'sepak');
           return;
         }
-        startAction(user, 'sepak_sila', 0.28);
+
+        // Aim the foot smoothly toward the incoming ball even on a slightly early swing
+        const aimSpot = inAssistRing
+          ? _v1.set(game.predictedKick.x, THREE.MathUtils.clamp(ball.pos.y, 0.25, 1.15), game.predictedKick.z)
+          : (Math.hypot(ball.pos.x - user.pos.x, ball.pos.z - user.pos.z) <= 1.25 ? ball.pos : null);
+        startAction(user, 'sepak_sila', 0.34, aimSpot);
       }
     }
 
@@ -1784,7 +1801,10 @@
         const hb = CONFIG.HITBOX;
         const isFlipSwing = p.actionType === 'roll_spike' && game.power.blue >= CONFIG.POWER.MAX;
         const isHeadingSwing = p.actionType === 'heading';
-        const rad = isFlipSwing ? hb.USER_KICK_RADIUS_XZ + 0.14 : hb.USER_KICK_RADIUS_XZ;
+        const distToAssist = Math.hypot(p.pos.x - game.predictedFloor.x, p.pos.z - game.predictedFloor.z);
+        const inAssistRing = game.predictedFloor.z >= -0.05 && distToAssist <= CONFIG.ASSIST.RING_RADIUS;
+        const baseRad = inAssistRing ? Math.max(hb.USER_KICK_RADIUS_XZ, 0.82) : hb.USER_KICK_RADIUS_XZ;
+        const rad = isFlipSwing ? hb.USER_KICK_RADIUS_XZ + 0.14 : baseRad;
         const minY = isFlipSwing ? 0.45 : hb.KICK_MIN_Y_OFFSET;
         const maxY = isFlipSwing
           ? hb.USER_KICK_MAX_Y_OFFSET + 0.45
@@ -1967,13 +1987,13 @@
         landingRing.scale.set(scale, scale, 1);
       }
 
-      // Update player assist stand ring #2 (ONLY on Blue player's side: z >= -0.05)
-      const showAssist = CONFIG.ASSIST.ENABLED && showRing && game.predictedKick.z >= -0.05 && ball.vel.lengthSq() > 0.04;
+      // Update concentric player assist reach ring #2 (same center as landingRing, larger leg-reach zone on Blue's side)
+      const showAssist = CONFIG.ASSIST.ENABLED && showRing && game.predictedFloor.z >= -0.05 && ball.vel.lengthSq() > 0.04;
       assistRing.visible = showAssist;
-      assistLink.visible = showAssist;
+      assistLink.visible = false;
       if (showAssist) {
-        const ax = THREE.MathUtils.clamp(game.predictedKick.x + CONFIG.ASSIST.OFFSET_X, -CONFIG.HALF_W - 0.3, CONFIG.HALF_W + 0.3);
-        const az = THREE.MathUtils.clamp(game.predictedKick.z + CONFIG.ASSIST.OFFSET_BACK_Z, 0.36, CONFIG.HALF_L + 0.55);
+        const ax = game.predictedFloor.x;
+        const az = game.predictedFloor.z;
         assistRing.position.set(ax, 0.022, az);
 
         const userP = getPlayer('blue', game.controlledRole);
@@ -1983,25 +2003,16 @@
         assistRingMat.color.setHex(colorHex);
         assistTimingMat.color.setHex(colorHex);
 
-        // Shrinking timing ring as ball approaches kick height
+        // Shrinking timing ring concentrically onto Assist Ring as ball approaches kick height
         const tKick = game.predictedKick.timeToLand;
         const showTiming = tKick > 0 && tKick <= 0.75;
         assistTimingRing.visible = showTiming;
         if (showTiming) {
-          const timingScale = 1.0 + (tKick / 0.75) * 0.9;
+          const timingScale = 1.0 + (tKick / 0.75) * 0.65;
           assistTimingRing.position.set(ax, 0.024, az);
           assistTimingRing.scale.set(timingScale, timingScale, 1);
           assistTimingMat.opacity = inPosition ? 0.85 : 0.55;
         }
-
-        // Connector line: yellow floor spot <-> cyan/green player stand spot
-        assistLinkPositions[0] = game.predictedFloor.x;
-        assistLinkPositions[1] = 0.018;
-        assistLinkPositions[2] = game.predictedFloor.z;
-        assistLinkPositions[3] = ax;
-        assistLinkPositions[4] = 0.018;
-        assistLinkPositions[5] = az;
-        assistLinkGeo.attributes.position.needsUpdate = true;
       } else {
         assistTimingRing.visible = false;
       }

@@ -283,6 +283,87 @@ export function createMatchstickRig(team = 'blue', role = 'striker') {
   return { root, rig, bodyPivot, activeRing, leftArm, rightArm, leftLeg, rightLeg };
 }
 
+// Analytical 2-bone Sepak Sila leg IK (hip XZY + knee X + torso yaw).
+// Target is in player-local space (origin at feet, facing +Z, Right = -X, Left = +X).
+// Automatically pivots torso toward the ball and opens the right knee so the flat instep
+// physically reaches any ball inside the assist ring (front, sides, behind, low, or high).
+export function solveSepakSilaIK(targetLocal) {
+  const L1 = 0.35;      // thigh length
+  const L2 = 0.31;      // shin length
+  const HIP_X = -0.09;  // right hip X in local space
+  const HIP_Y = 0.70;   // right hip Y in local space
+
+  const tx = targetLocal.x;
+  const ty = targetLocal.y;
+  const tz = targetLocal.z;
+
+  const horiz = Math.hypot(tx, tz);
+  const aimYaw = horiz > 0.05 ? Math.atan2(tx, tz) : 0;
+
+  // Clamped reachable point directly ahead in the yaw-aligned vertical plane
+  const fZ = clamp(horiz, 0.14, 0.72);
+  const fY = clamp(ty, 0.14, 1.30);
+
+  // Aim ankle slightly under/behind ball center so the shoe instep contacts the ball cleanly
+  const gx = 0 - HIP_X;
+  const gy = (fY - 0.04) - HIP_Y;
+  const gz = fZ - 0.04;
+
+  const D = Math.hypot(gx, gy, gz);
+  const Dclamped = clamp(D, 0.20, L1 + L2 - 0.015);
+  const invD = 1 / Math.max(1e-6, D);
+  const ugx = gx * invD;
+  const ugy = gy * invD;
+  const ugz = gz * invD;
+
+  // Law of cosines for knee bend & thigh-to-chord angle
+  const cosK = clamp((L1 * L1 + L2 * L2 - Dclamped * Dclamped) / (2 * L1 * L2), -1, 1);
+  const kneeX = Math.PI - Math.acos(cosK);
+  const cosA = clamp((L1 * L1 + Dclamped * Dclamped - L2 * L2) / (2 * L1 * Dclamped), -1, 1);
+  const alpha = Math.acos(cosA);
+
+  // Project preferred Sepak Sila knee pole (outward to player's RIGHT = -X, slightly down)
+  const prefX = -1.0, prefY = -0.20, prefZ = 0.0;
+  const dot = prefX * ugx + prefY * ugy + prefZ * ugz;
+  let pkx = prefX - dot * ugx;
+  let pky = prefY - dot * ugy;
+  let pkz = prefZ - dot * ugz;
+  const pkLen = Math.hypot(pkx, pky, pkz);
+  if (pkLen < 1e-4) {
+    pkx = -1; pky = 0; pkz = 0;
+  } else {
+    pkx /= pkLen; pky /= pkLen; pkz /= pkLen;
+  }
+
+  // Construct orthonormal hip rotation basis [X_loc, Y_loc, Z_loc]
+  const ca = Math.cos(alpha);
+  const sa = Math.sin(alpha);
+  const yx = -(ca * ugx + sa * pkx);
+  const yy = -(ca * ugy + sa * pky);
+  const yz = -(ca * ugz + sa * pkz);
+
+  const zx = -sa * ugx + ca * pkx;
+  const zy = -sa * ugy + ca * pky;
+  const zz = -sa * ugz + ca * pkz;
+
+  // X_loc = Y_loc x Z_loc
+  const xx = yy * zz - yz * zy;
+
+  // Extract intrinsic Euler 'XZY' (R = Rx * Rz * Ry)
+  const hipZ = Math.asin(clamp(-yx, -1, 1));
+  const cz = Math.cos(hipZ);
+  let hipX, hipY;
+  if (Math.abs(cz) > 1e-4) {
+    hipX = Math.atan2(yz, yy);
+    hipY = Math.atan2(zx, xx);
+  } else {
+    hipX = Math.atan2(-zy, zz);
+    hipY = 0;
+  }
+
+  return { aimYaw, hipX, hipY, hipZ, kneeX, ankleX: -0.15 };
+}
+
 // Compute exact joint angles for a given actionType at normalized phase (0 -> 1)
 export function applyActionPose(p, actionType, rawPhase, params = DEFAULT_ANIM_PARAMS) {
   const phase = clamp(rawPhase, 0, 1);
@@ -459,21 +540,42 @@ export function applyActionPose(p, actionType, rawPhase, params = DEFAULT_ANIM_P
     p.rightArm.elbow.rotation.x = a.rElbow ?? -0.95;
   } else if (actionType === 'sepak_sila') {
     const a = params.sepak_sila || DEFAULT_ANIM_PARAMS.sepak_sila;
-    pivot.rotation.x = a.rigPitch * snap;
-    pivot.rotation.y = ease(pivot.rotation.y, 0, 0.3);
-    pivot.rotation.z = ease(pivot.rotation.z, 0, 0.3);
 
-    p.rightLeg.hip.rotation.x = a.rHipBase + snap * a.rHipSnap;
-    p.rightLeg.hip.rotation.y = snap * (a.rHipYaw || 0);
-    p.rightLeg.hip.rotation.z = snap * (a.rHipRoll || 0);
-    p.rightLeg.knee.rotation.x = a.rKneeBase + snap * a.rKneeSnap;
-    p.rightLeg.ankle.rotation.x = a.rAnkle;
+    if (p.kickTargetLocal) {
+      // Dynamic auto-aim Sepak Sila: body & right leg automatically reach exact ball spot
+      const ik = solveSepakSilaIK(p.kickTargetLocal);
+      pivot.rotation.x = 0.06 * snap;
+      pivot.rotation.y = ik.aimYaw * snap;
+      pivot.rotation.z = 0;
 
-    p.leftLeg.hip.rotation.x = a.lHip;
-    p.leftLeg.hip.rotation.y = a.lHipYaw || 0;
-    p.leftLeg.hip.rotation.z = a.lHipRoll || 0;
-    p.leftLeg.knee.rotation.x = a.lKnee;
-    p.leftLeg.ankle.rotation.x = a.lAnkle;
+      p.rightLeg.hip.rotation.x = lerp(-0.06, ik.hipX, snap);
+      p.rightLeg.hip.rotation.y = lerp(0, ik.hipY, snap);
+      p.rightLeg.hip.rotation.z = lerp(0, ik.hipZ, snap);
+      p.rightLeg.knee.rotation.x = lerp(0.12, ik.kneeX, snap);
+      p.rightLeg.ankle.rotation.x = lerp(-0.06, ik.ankleX, snap);
+
+      p.leftLeg.hip.rotation.x = lerp(-0.06, a.lHip, snap);
+      p.leftLeg.hip.rotation.y = 0;
+      p.leftLeg.hip.rotation.z = 0;
+      p.leftLeg.knee.rotation.x = lerp(0.12, a.lKnee, snap);
+      p.leftLeg.ankle.rotation.x = lerp(-0.06, a.lAnkle, snap);
+    } else {
+      pivot.rotation.x = a.rigPitch * snap;
+      pivot.rotation.y = ease(pivot.rotation.y, 0, 0.3);
+      pivot.rotation.z = ease(pivot.rotation.z, 0, 0.3);
+
+      p.rightLeg.hip.rotation.x = a.rHipBase + snap * a.rHipSnap;
+      p.rightLeg.hip.rotation.y = snap * (a.rHipYaw || 0);
+      p.rightLeg.hip.rotation.z = snap * (a.rHipRoll || 0);
+      p.rightLeg.knee.rotation.x = a.rKneeBase + snap * a.rKneeSnap;
+      p.rightLeg.ankle.rotation.x = a.rAnkle;
+
+      p.leftLeg.hip.rotation.x = a.lHip;
+      p.leftLeg.hip.rotation.y = a.lHipYaw || 0;
+      p.leftLeg.hip.rotation.z = a.lHipRoll || 0;
+      p.leftLeg.knee.rotation.x = a.lKnee;
+      p.leftLeg.ankle.rotation.x = a.lAnkle;
+    }
 
     p.leftArm.shoulder.rotation.x = a.lArm;
     p.leftArm.shoulder.rotation.z = 0.16;
@@ -527,6 +629,7 @@ export function updateMatchstickAnimation(p, dt, isMoving = false, params = DEFA
 
     if (p.actionTimer === 0) {
       p.actionType = 'none';
+      p.kickTargetLocal = null;
       p.rig.rotation.set(0, 0, 0);
       pivot.rotation.set(0, 0, 0);
     }
